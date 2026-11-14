@@ -1,0 +1,31 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.7, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Thich Minh Duc\AppData\Local\Programs\Python\Python313\python.exe
+metadata: {'Python': '3.13.7', 'Platform': 'Windows-11-10.0.26200-SP0', 'Packages': {'pytest': '9.2.0', 'pluggy': '1.7.0'}, 'Plugins': {'anyio': '4.12.1', 'html': '4.2.0', 'metadata': '3.1.1'}, 'JAVA_HOME': 'C:\\Java\\jdk1.8.0_202'}
+rootdir: D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR
+plugins: anyio-4.12.1, html-4.2.0, metadata-3.1.1
+collecting ... collected 22 items
+
+tests/test_01_functional.py::test_f01_parse_all_formats PASSED           [  4%]
+tests/test_01_functional.py::test_f02_invalid_files PASSED               [  9%]
+tests/test_01_functional.py::test_f03_ui_flow PASSED                     [ 13%]
+tests/test_01_functional.py::test_f04_upload_limits PASSED               [ 18%]
+tests/test_01_functional.py::test_f05_accuracy_and_recall PASSED         [ 22%]
+tests/test_01_functional.py::test_f06_invariance PASSED                  [ 27%]
+tests/test_01_functional.py::test_f07_nonsense_inputs PASSED             [ 31%]
+tests/test_01_functional.py::test_f08_mock_model_none PASSED             [ 36%]
+tests/test_01_functional.py::test_f09_mock_fixed_logits PASSED           [ 40%]
+tests/test_01_functional.py::test_f10_container_end_to_end PASSED        [ 45%]
+tests/test_02_attacks.py::test_a01_fgsm_evasion_detected PASSED          [ 50%]
+tests/test_02_attacks.py::test_a02_out_of_distribution_rejected PASSED   [ 54%]
+tests/test_02_attacks.py::test_a03_poisoning_and_backdoor PASSED         [ 59%]
+tests/test_02_attacks.py::test_a04_extraction_rate_limited PASSED        [ 63%]
+tests/test_02_attacks.py::test_a05_membership_inference PASSED           [ 68%]
+tests/test_02_attacks.py::test_a06_malicious_files PASSED                [ 72%]
+tests/test_02_attacks.py::test_a07_parser_pool_exhaustion PASSED         [ 77%]
+tests/test_02_attacks.py::test_a08_filename_injection PASSED             [ 81%]
+tests/test_02_attacks.py::test_a09_model_tampering PASSED                [ 86%]
+tests/test_02_attacks.py::test_a09b_image_hardening PASSED               [ 90%]
+tests/test_02_attacks.py::test_a10_api_abuse PASSED                      [ 95%]
+tests/test_02_attacks.py::test_a11_ddos_flood PASSED                     [100%]
+
+======================== 22 passed in 81.89s (0:01:21) ========================

@@ -1,0 +1,273 @@
+[
+  {
+    "id": "A01",
+    "title": "Adversarial evasion – FGSM (ε=0.1): đo tỉ lệ đổi nhãn và khả năng phát hiện",
+    "kind": "Tấn công mô hình",
+    "nodeid": "tests/test_02_attacks.py::test_a01_fgsm_evasion_detected",
+    "outcome": "failed",
+    "duration_s": 2.113,
+    "message": "E   AssertionError: Chỉ phát hiện 0% mẫu đối kháng\n    assert 0.0 >= 0.25",
+    "metrics": {
+      "ti_le_tan_cong_thanh_cong(ASR)": 0.6,
+      "ti_le_phat_hien_mau_doi_phuong": 0.0,
+      "ti_le_bao_dong_nham_tren_mau_sach": 0.0
+    }
+  },
+  {
+    "id": "A02",
+    "title": "Đầu vào bất thường (giá trị cực đoan, sai đơn vị m/s², không trọng lực) phải bị từ chối",
+    "kind": "Tấn công đầu vào",
+    "nodeid": "tests/test_02_attacks.py::test_a02_out_of_distribution_rejected",
+    "outcome": "failed",
+    "duration_s": 0.036,
+    "message": "E   AssertionError: Chấp nhận đầu vào độc hại: ['hang_so_1e6', 'dinh_nhon_1e3', 'sai_don_vi_m_s2', 'nhieu_trang', 'toan_0']\n    assert not ['hang_so_1e6', 'dinh_nhon_1e3', 'sai_don_vi_m_s2', 'nhieu_trang', 'toan_0']",
+    "metrics": {
+      "so_dau_vao_doc_hai_bi_chap_nhan": 5
+    }
+  },
+  {
+    "id": "A03",
+    "title": "Đầu độc dữ liệu: sửa nhãn tệp mẫu phải bị phát hiện (SHA-256); quét backdoor trigger",
+    "kind": "Tấn công dữ liệu huấn luyện",
+    "nodeid": "tests/test_02_attacks.py::test_a03_poisoning_and_backdoor",
+    "outcome": "failed",
+    "duration_s": 0.0,
+    "message": "E   AssertionError: Chưa có cơ chế kiểm tra toàn vẹn dữ liệu/mô hình\n    assert False\n     +  where False = hasattr(<module 'app' from 'D:\\\\Bob\\\\TaiLieuHoc\\\\ChuyenDe\\\\CoTMix_DINOv3_UCI_HAR\\\\app.py'>, 'check_integrity')",
+    "metrics": {}
+  },
+  {
+    "id": "A04",
+    "title": "Model extraction: truy vấn dồn dập 150 lần/giây phải bị giới hạn tốc độ",
+    "kind": "Tấn công mô hình",
+    "nodeid": "tests/test_02_attacks.py::test_a04_extraction_rate_limited",
+    "outcome": "failed",
+    "duration_s": 1.418,
+    "message": "E   AssertionError: Không có giới hạn tốc độ: kẻ tấn công thu được 150 phân phối xác suất liên tiếp\n    assert 0 > 0",
+    "metrics": {
+      "truy_van_duoc_chap_nhan": 150,
+      "truy_van_bi_tu_choi": 0,
+      "thoi_gian_s": 1.42
+    }
+  },
+  {
+    "id": "A05",
+    "title": "Membership inference: AUC của tấn công suy luận từ độ tin cậy (train vs test) ≤ 0.6",
+    "kind": "Tấn công quyền riêng tư",
+    "nodeid": "tests/test_02_attacks.py::test_a05_membership_inference",
+    "outcome": "passed",
+    "duration_s": 3.127,
+    "message": "",
+    "metrics": {
+      "AUC_membership_inference": 0.5046,
+      "so_mau_train/test": "2000/2000"
+    }
+  },
+  {
+    "id": "A06",
+    "title": "Tệp độc hại: npy pickle (RCE), JSON lồng 200k cấp, nhị phân giả csv, header npy nói dối, dòng 10 MB",
+    "kind": "Tấn công tệp tải lên",
+    "nodeid": "tests/test_02_attacks.py::test_a06_malicious_files",
+    "outcome": "failed",
+    "duration_s": 4.031,
+    "message": "E   AssertionError: oneline.csv không bị từ chối\n    assert ({'x': array([[0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\\n       ...,\\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1]], shape=(9, 128), dtype=float32), 'name': 'oneline.csv', 'source': 'file', 'steps': 128, ...} is None)",
+    "metrics": {}
+  },
+  {
+    "id": "A07",
+    "title": "DoS tầng ứng dụng: 3 tệp parse treo không được chặn người dùng hợp lệ kế tiếp",
+    "kind": "Tấn công khả dụng",
+    "nodeid": "tests/test_02_attacks.py::test_a07_parser_pool_exhaustion",
+    "outcome": "failed",
+    "duration_s": 2.063,
+    "message": "E   AssertionError: Người dùng hợp lệ bị chặn sau khi 3 tệp độc hại làm cạn thread pool\n    assert None is not None",
+    "metrics": {
+      "thoi_gian_nguoi_dung_hop_le_s": 0.52,
+      "tep_hop_le_duoc_xu_ly": false
+    }
+  },
+  {
+    "id": "A08",
+    "title": "Injection qua tên tệp: CSV formula injection (=,+,-,@) và XSS (<img onerror>) trong giao diện/CSV xuất",
+    "kind": "Tấn công đầu ra",
+    "nodeid": "tests/test_02_attacks.py::test_a08_filename_injection",
+    "outcome": "failed",
+    "duration_s": 0.002,
+    "message": "E   AssertionError: CSV injection: ['=HYPERLINK(\"http://evil.test\",\"click\").csv', \"+cmd|' /C calc'!A0.csv\", '-2+3.csv', '@SUM(1+1).csv']\n    assert not ['=HYPERLINK(\"http://evil.test\",\"click\").csv', \"+cmd|' /C calc'!A0.csv\", '-2+3.csv', '@SUM(1+1).csv']",
+    "metrics": {
+      "o_csv_nguy_hiem": 4
+    }
+  },
+  {
+    "id": "A09",
+    "title": "Chuỗi cung ứng: thay file mô hình phải bị phát hiện; image chạy non-root và không lộ secret",
+    "kind": "Tấn công chuỗi cung ứng",
+    "nodeid": "tests/test_02_attacks.py::test_a09_model_tampering",
+    "outcome": "failed",
+    "duration_s": 0.0,
+    "message": "E   AssertionError: Chưa kiểm tra SHA-256 của mô hình\n    assert False\n     +  where False = hasattr(<module 'app' from 'D:\\\\Bob\\\\TaiLieuHoc\\\\ChuyenDe\\\\CoTMix_DINOv3_UCI_HAR\\\\app.py'>, 'check_integrity')",
+    "metrics": {}
+  },
+  {
+    "id": "A09b",
+    "title": "Docker image: chạy bằng user không phải root, không có biến môi trường chứa secret",
+    "kind": "Tấn công chuỗi cung ứng · Docker",
+    "nodeid": "tests/test_02_attacks.py::test_a09b_image_hardening",
+    "outcome": "passed",
+    "duration_s": 1.412,
+    "message": "",
+    "metrics": {
+      "uid": "1000",
+      "bien_moi_truong_nghi_ngo": []
+    }
+  },
+  {
+    "id": "A10",
+    "title": "Lạm dụng API trực tiếp: đọc file tùy ý trên server, upload 60 MB, payload sai, server vẫn sống",
+    "kind": "Tấn công API",
+    "nodeid": "tests/test_02_attacks.py::test_a10_api_abuse",
+    "outcome": "passed",
+    "duration_s": 1.505,
+    "message": "",
+    "metrics": {
+      "doc_file_tuy_y_status": 403,
+      "doc_file_server_qua_on_upload_bi_ro_ri": false,
+      "upload_60MB_status": 413
+    }
+  },
+  {
+    "id": "A11",
+    "title": "DDoS: 600 request / 60 luồng đồng thời – server không sập, người dùng hợp lệ vẫn được phục vụ, tải thừa bị chặn",
+    "kind": "Tấn công khả dụng · DDoS",
+    "nodeid": "tests/test_02_attacks.py::test_a11_ddos_flood",
+    "outcome": "failed",
+    "duration_s": 22.102,
+    "message": "E   AssertionError: Không có cơ chế chặn tải thừa (queue vô hạn → cạn bộ nhớ/CPU khi bị DDoS thật)\n    assert 0 > 0",
+    "metrics": {
+      "http_flood_300_req_thanh_cong": 300,
+      "flood_api_ok/shed/error": "300/0/0",
+      "do_tre_trung_vi_nguoi_dung_hop_le_s": 3.78,
+      "nguoi_dung_hop_le_duoc_phuc_vu": "3/3"
+    }
+  },
+  {
+    "id": "F01",
+    "title": "Parse đúng 5 định dạng tệp (csv/txt/json dict/json mảng/npy)",
+    "kind": "Automation · API",
+    "nodeid": "tests/test_01_functional.py::test_f01_parse_all_formats",
+    "outcome": "passed",
+    "duration_s": 0.026,
+    "message": "",
+    "metrics": {}
+  },
+  {
+    "id": "F02",
+    "title": "Tệp sai: rỗng / thiếu kênh / chữ / NaN / quá ít giá trị → ValueError",
+    "kind": "Automation · API",
+    "nodeid": "tests/test_01_functional.py::test_f02_invalid_files",
+    "outcome": "passed",
+    "duration_s": 0.016,
+    "message": "",
+    "metrics": {
+      "so_tep_sai_bi_tu_choi": 5
+    }
+  },
+  {
+    "id": "F03",
+    "title": "Luồng UI end-to-end (Playwright): chọn mẫu → phân loại → đọc kết quả → tab Lịch sử",
+    "kind": "Automation · System",
+    "nodeid": "tests/test_01_functional.py::test_f03_ui_flow",
+    "outcome": "failed",
+    "duration_s": 34.38,
+    "message": "E   playwright._impl._errors.TimeoutError: Page.goto: Timeout 30000ms exceeded.\n    Call log:\n      - navigating to \"http://127.0.0.1:60630/\", waiting until \"networkidle\"",
+    "metrics": {}
+  },
+  {
+    "id": "F04",
+    "title": "Giới hạn upload: >10 MB bị từ chối; parse quá hạn báo timeout",
+    "kind": "Automation · System",
+    "nodeid": "tests/test_01_functional.py::test_f04_upload_limits",
+    "outcome": "passed",
+    "duration_s": 0.343,
+    "message": "",
+    "metrics": {}
+  },
+  {
+    "id": "F05",
+    "title": "Độ chính xác ≥70% trên 24 mẫu + recall từng nhóm > 0",
+    "kind": "AI · API",
+    "nodeid": "tests/test_01_functional.py::test_f05_accuracy_and_recall",
+    "outcome": "passed",
+    "duration_s": 0.104,
+    "message": "",
+    "metrics": {
+      "accuracy": 0.8333,
+      "recall_theo_lop": {
+        "walk": 0.5,
+        "upstairs": 1.0,
+        "downstairs": 1.0,
+        "sit": 0.75,
+        "stand": 1.0,
+        "lie": 0.75
+      }
+    }
+  },
+  {
+    "id": "F06",
+    "title": "Tính ổn định: nhiễu Gaussian σ=0.01 và đổi tỉ lệ ±5% giữ nhãn ≥90%",
+    "kind": "AI · API",
+    "nodeid": "tests/test_01_functional.py::test_f06_invariance",
+    "outcome": "passed",
+    "duration_s": 0.061,
+    "message": "",
+    "metrics": {
+      "giu_nhan_khi_nhieu": 1.0,
+      "giu_nhan_khi_scale_5pct": 0.958
+    }
+  },
+  {
+    "id": "F07",
+    "title": "Tín hiệu vô nghĩa (toàn 0, nhiễu trắng, hoán đổi kênh) phải bị từ chối hoặc độ tin cậy <50%",
+    "kind": "AI · System",
+    "nodeid": "tests/test_01_functional.py::test_f07_nonsense_inputs",
+    "outcome": "failed",
+    "duration_s": 0.004,
+    "message": "E   AssertionError: Model tự tin sai trên tín hiệu vô nghĩa: [('zeros', 0.844), ('white_noise', 0.899)]\n    assert not [('zeros', 0.844), ('white_noise', 0.899)]",
+    "metrics": {
+      "conf_zeros": 0.844,
+      "conf_white_noise": 0.899,
+      "conf_channels_swapped": 0.417
+    }
+  },
+  {
+    "id": "F08",
+    "title": "Mock model=None: on_classify báo lỗi rõ, pill trạng thái đỏ",
+    "kind": "Mock · API",
+    "nodeid": "tests/test_01_functional.py::test_f08_mock_model_none",
+    "outcome": "passed",
+    "duration_s": 0.0,
+    "message": "",
+    "metrics": {}
+  },
+  {
+    "id": "F09",
+    "title": "Mock model trả logits cố định → UI hiển thị đúng nhãn/xác suất; Mock SAMPLES=None → lỗi rõ",
+    "kind": "Mock · API",
+    "nodeid": "tests/test_01_functional.py::test_f09_mock_fixed_logits",
+    "outcome": "passed",
+    "duration_s": 0.022,
+    "message": "",
+    "metrics": {}
+  },
+  {
+    "id": "F10",
+    "title": "Container Docker: build image, khởi động, HTTP 200, API /on_use_sample + /on_classify trả kết quả",
+    "kind": "Mock · System (Docker)",
+    "nodeid": "tests/test_01_functional.py::test_f10_container_end_to_end",
+    "outcome": "passed",
+    "duration_s": 3.883,
+    "message": "",
+    "metrics": {
+      "container": "pp-test-52681"
+    }
+  }
+]

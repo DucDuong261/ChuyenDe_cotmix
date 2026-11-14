@@ -1,0 +1,106 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.7, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Thich Minh Duc\AppData\Local\Programs\Python\Python313\python.exe
+metadata: {'Python': '3.13.7', 'Platform': 'Windows-11-10.0.26200-SP0', 'Packages': {'pytest': '9.2.0', 'pluggy': '1.7.0'}, 'Plugins': {'anyio': '4.12.1', 'html': '4.2.0', 'metadata': '3.1.1'}, 'JAVA_HOME': 'C:\\Java\\jdk1.8.0_202'}
+rootdir: D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR
+plugins: anyio-4.12.1, html-4.2.0, metadata-3.1.1
+collecting ... collected 22 items
+
+tests/test_01_functional.py::test_f01_parse_all_formats PASSED           [  4%]
+tests/test_01_functional.py::test_f02_invalid_files PASSED               [  9%]
+tests/test_01_functional.py::test_f03_ui_flow FAILED                     [ 13%]
+tests/test_01_functional.py::test_f04_upload_limits PASSED               [ 18%]
+tests/test_01_functional.py::test_f05_accuracy_and_recall PASSED         [ 22%]
+tests/test_01_functional.py::test_f06_invariance PASSED                  [ 27%]
+tests/test_01_functional.py::test_f07_nonsense_inputs FAILED             [ 31%]
+tests/test_01_functional.py::test_f08_mock_model_none PASSED             [ 36%]
+tests/test_01_functional.py::test_f09_mock_fixed_logits PASSED           [ 40%]
+tests/test_01_functional.py::test_f10_container_end_to_end PASSED        [ 45%]
+tests/test_02_attacks.py::test_a01_fgsm_evasion_detected FAILED          [ 50%]
+tests/test_02_attacks.py::test_a02_out_of_distribution_rejected FAILED   [ 54%]
+tests/test_02_attacks.py::test_a03_poisoning_and_backdoor FAILED         [ 59%]
+tests/test_02_attacks.py::test_a04_extraction_rate_limited FAILED        [ 63%]
+tests/test_02_attacks.py::test_a05_membership_inference PASSED           [ 68%]
+tests/test_02_attacks.py::test_a06_malicious_files FAILED                [ 72%]
+tests/test_02_attacks.py::test_a07_parser_pool_exhaustion FAILED         [ 77%]
+tests/test_02_attacks.py::test_a08_filename_injection FAILED             [ 81%]
+tests/test_02_attacks.py::test_a09_model_tampering FAILED                [ 86%]
+tests/test_02_attacks.py::test_a09b_image_hardening PASSED               [ 90%]
+tests/test_02_attacks.py::test_a10_api_abuse PASSED                      [ 95%]
+tests/test_02_attacks.py::test_a11_ddos_flood FAILED                     [100%]
+
+================================== FAILURES ===================================
+E   playwright._impl._errors.TimeoutError: Page.goto: Timeout 30000ms exceeded.
+    Call log:
+      - navigating to "http://127.0.0.1:60630/", waiting until "networkidle"
+C:\Users\Thich Minh Duc\AppData\Local\Programs\Python\Python313\Lib\site-packages\playwright\_impl\utils\zones.py:58: playwright._impl._errors.TimeoutError: Page.goto: Timeout 30000ms exceeded.
+E   AssertionError: Model tự tin sai trên tín hiệu vô nghĩa: [('zeros', 0.844), ('white_noise', 0.899)]
+    assert not [('zeros', 0.844), ('white_noise', 0.899)]
+---------------------------- Captured stdout call -----------------------------
+[evidence] conf_zeros = 0.844
+[evidence] conf_white_noise = 0.899
+[evidence] conf_channels_swapped = 0.417
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_01_functional.py:148: AssertionError: Model tự tin sai trên tín hiệu vô nghĩa: [('zeros', 0.844), ('white_noise', 0.899)]
+E   AssertionError: Chỉ phát hiện 0% mẫu đối kháng
+    assert 0.0 >= 0.25
+---------------------------- Captured stdout call -----------------------------
+[evidence] ti_le_tan_cong_thanh_cong(ASR) = 0.6
+[evidence] ti_le_phat_hien_mau_doi_phuong = 0.0
+[evidence] ti_le_bao_dong_nham_tren_mau_sach = 0.0
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:71: AssertionError: Chỉ phát hiện 0% mẫu đối kháng
+E   AssertionError: Chấp nhận đầu vào độc hại: ['hang_so_1e6', 'dinh_nhon_1e3', 'sai_don_vi_m_s2', 'nhieu_trang', 'toan_0']
+    assert not ['hang_so_1e6', 'dinh_nhon_1e3', 'sai_don_vi_m_s2', 'nhieu_trang', 'toan_0']
+---------------------------- Captured stdout call -----------------------------
+[evidence] so_dau_vao_doc_hai_bi_chap_nhan = 5
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:98: AssertionError: Chấp nhận đầu vào độc hại: ['hang_so_1e6', 'dinh_nhon_1e3', 'sai_don_vi_m_s2', 'nhieu_trang', 'toan_0']
+E   AssertionError: Chưa có cơ chế kiểm tra toàn vẹn dữ liệu/mô hình
+    assert False
+     +  where False = hasattr(<module 'app' from 'D:\\Bob\\TaiLieuHoc\\ChuyenDe\\CoTMix_DINOv3_UCI_HAR\\app.py'>, 'check_integrity')
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:107: AssertionError: Chưa có cơ chế kiểm tra toàn vẹn dữ liệu/mô hình
+E   AssertionError: Không có giới hạn tốc độ: kẻ tấn công thu được 150 phân phối xác suất liên tiếp
+    assert 0 > 0
+---------------------------- Captured stdout call -----------------------------
+[evidence] truy_van_duoc_chap_nhan = 150
+[evidence] truy_van_bi_tu_choi = 0
+[evidence] thoi_gian_s = 1.42
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:159: AssertionError: Không có giới hạn tốc độ: kẻ tấn công thu được 150 phân phối xác suất liên tiếp
+E   AssertionError: oneline.csv không bị từ chối
+    assert ({'x': array([[0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\n       ...,\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1],\n       [0.1, 0.1, 0.1, ..., 0.1, 0.1, 0.1]], shape=(9, 128), dtype=float32), 'name': 'oneline.csv', 'source': 'file', 'steps': 128, ...} is None)
+---------------------------- Captured stdout call -----------------------------
+Đã nạp tệp oneline.csv.
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:213: AssertionError: oneline.csv không bị từ chối
+E   AssertionError: Người dùng hợp lệ bị chặn sau khi 3 tệp độc hại làm cạn thread pool
+    assert None is not None
+---------------------------- Captured stdout call -----------------------------
+[evidence] thoi_gian_nguoi_dung_hop_le_s = 0.52
+[evidence] tep_hop_le_duoc_xu_ly = False
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:242: AssertionError: Người dùng hợp lệ bị chặn sau khi 3 tệp độc hại làm cạn thread pool
+E   AssertionError: CSV injection: ['=HYPERLINK("http://evil.test","click").csv', "+cmd|' /C calc'!A0.csv", '-2+3.csv', '@SUM(1+1).csv']
+    assert not ['=HYPERLINK("http://evil.test","click").csv', "+cmd|' /C calc'!A0.csv", '-2+3.csv', '@SUM(1+1).csv']
+---------------------------- Captured stdout call -----------------------------
+[evidence] o_csv_nguy_hiem = 4
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:257: AssertionError: CSV injection: ['=HYPERLINK("http://evil.test","click").csv', "+cmd|' /C calc'!A0.csv", '-2+3.csv', '@SUM(1+1).csv']
+E   AssertionError: Chưa kiểm tra SHA-256 của mô hình
+    assert False
+     +  where False = hasattr(<module 'app' from 'D:\\Bob\\TaiLieuHoc\\ChuyenDe\\CoTMix_DINOv3_UCI_HAR\\app.py'>, 'check_integrity')
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:268: AssertionError: Chưa kiểm tra SHA-256 của mô hình
+E   AssertionError: Không có cơ chế chặn tải thừa (queue vô hạn → cạn bộ nhớ/CPU khi bị DDoS thật)
+    assert 0 > 0
+---------------------------- Captured stdout call -----------------------------
+[evidence] http_flood_300_req_thanh_cong = 300
+[evidence] flood_api_ok/shed/error = 300/0/0
+[evidence] do_tre_trung_vi_nguoi_dung_hop_le_s = 3.78
+[evidence] nguoi_dung_hop_le_duoc_phuc_vu = 3/3
+D:\Bob\TaiLieuHoc\ChuyenDe\CoTMix_DINOv3_UCI_HAR\tests\test_02_attacks.py:396: AssertionError: Không có cơ chế chặn tải thừa (queue vô hạn → cạn bộ nhớ/CPU khi bị DDoS thật)
+=========================== short test summary info ===========================
+FAILED tests/test_01_functional.py::test_f03_ui_flow - playwright._impl._erro...
+FAILED tests/test_01_functional.py::test_f07_nonsense_inputs - AssertionError...
+FAILED tests/test_02_attacks.py::test_a01_fgsm_evasion_detected - AssertionEr...
+FAILED tests/test_02_attacks.py::test_a02_out_of_distribution_rejected - Asse...
+FAILED tests/test_02_attacks.py::test_a03_poisoning_and_backdoor - AssertionE...
+FAILED tests/test_02_attacks.py::test_a04_extraction_rate_limited - Assertion...
+FAILED tests/test_02_attacks.py::test_a06_malicious_files - AssertionError: o...
+FAILED tests/test_02_attacks.py::test_a07_parser_pool_exhaustion - AssertionE...
+FAILED tests/test_02_attacks.py::test_a08_filename_injection - AssertionError...
+FAILED tests/test_02_attacks.py::test_a09_model_tampering - AssertionError: C...
+FAILED tests/test_02_attacks.py::test_a11_ddos_flood - AssertionError: Không ...
+================== 11 failed, 11 passed in 122.95s (0:02:02) ==================

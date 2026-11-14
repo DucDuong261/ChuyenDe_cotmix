@@ -20,12 +20,13 @@ COPY --chown=user requirements-app.txt .
 RUN pip install --user -r requirements-app.txt
 
 # Chỉ copy những gì app.py dùng: mã nguồn, mô hình TorchScript và dữ liệu mẫu
-COPY --chown=user app.py cotmix_uci_har.pt ./
+COPY --chown=user app.py cotmix_uci_har.pt integrity.json ./
 COPY --chown=user CoTMix/samples/ ./samples/
 
 EXPOSE 7860
 ENV GRADIO_SERVER_NAME="0.0.0.0" \
-    PORT=7860
+    PORT=7860 \
+    REQUIRE_INTEGRITY=1
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", 7860)}/', timeout=4)"

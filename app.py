@@ -6,6 +6,9 @@ import json
 import html
 import time
 import random
+import hashlib
+import threading
+from collections import defaultdict, deque
 import tempfile
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from datetime import datetime
@@ -40,6 +43,21 @@ PARSE_TIMEOUT_S = 10
 # Chặn cứng ở tầng Gradio để không nhận tệp khổng lồ; ngưỡng 10 MB được kiểm tra trong on_upload
 HARD_UPLOAD_LIMIT = "50mb"
 PARSE_POOL = ThreadPoolExecutor(max_workers=2)
+_POOL_LOCK = threading.Lock()
+
+# ---- Phòng thủ (xem báo cáo kiểm thử/tấn công) ----
+# A02: biên vật lý hợp lệ của tín hiệu UCI-HAR (đơn vị g, rad/s)
+MAX_ABS_VALUE = 20.0
+GRAVITY_NORM_RANGE = (0.7, 1.4)   # |trung bình total_acc| ≈ 1 g do có trọng lực
+# A04: giới hạn số lần suy luận / phút / client (chống model extraction)
+RATE_LIMIT_PER_MIN = 60
+# A11: hàng đợi có giới hạn, tải thừa bị từ chối thay vì xếp hàng vô hạn
+QUEUE_MAX_SIZE = 64
+QUEUE_CONCURRENCY = 2
+# A01: cửa sổ làm mượt dùng để phát hiện mẫu đối kháng (feature squeezing)
+SQUEEZE_KERNEL = 5
+INTEGRITY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "integrity.json")
+REQUIRE_INTEGRITY = os.environ.get("REQUIRE_INTEGRITY", "0") == "1"
 
 # Thứ tự kênh giống prepare_uci_har_cotmix.py (đầu vào mô hình: 1 x 9 x 128)
 CHANNELS = [
@@ -69,9 +87,36 @@ CLASSES = [
 PIPELINE_STEPS = ["Đầu vào", "Tiền xử lý", "Cắt cửa sổ", "Mã hóa", "Suy luận", "Kết quả"]
 
 
-def load_model():
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_integrity(path, manifest_path=None, expected_name=None):
+    """A03/A09: so SHA-256 của tệp với integrity.json. Trả (ok, lý do)."""
+    manifest_path = manifest_path or INTEGRITY_PATH
+    name = expected_name or os.path.basename(str(path))
+    if not os.path.exists(manifest_path):
+        return (not REQUIRE_INTEGRITY), "không có integrity.json"
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    if name not in manifest:
+        return (not REQUIRE_INTEGRITY), f"{name} không có trong manifest"
+    if sha256_file(path) != manifest[name]:
+        return False, f"SHA-256 của {name} không khớp manifest (có thể bị chỉnh sửa)"
+    return True, "ok"
+
+
+def load_model(path=None):
+    path = path or MODEL_PT_PATH
+    ok, reason = check_integrity(path)
+    if not ok:
+        return None, "Từ chối nạp mô hình: " + reason
     try:
-        m = torch.jit.load(MODEL_PT_PATH, map_location=device)
+        m = torch.jit.load(path, map_location=device)
         m.eval()
         return m, None
     except Exception as e:
@@ -80,6 +125,10 @@ def load_model():
 
 def load_samples():
     if not os.path.exists(SAMPLES_PATH):
+        return None
+    ok, reason = check_integrity(SAMPLES_PATH)
+    if not ok:
+        print("[CẢNH BÁO] Bỏ qua dữ liệu mẫu:", reason)
         return None
     d = np.load(SAMPLES_PATH)
     return {"x": d["x"].astype(np.float32), "y": d["y"], "subject": d["subject"], "index": d["index"]}
@@ -174,6 +223,24 @@ def array_from_matrix(rows, header):
     return flat[:need].reshape(9, SEQ_LEN), SEQ_LEN, notes
 
 
+def validate_signal(x):
+    """A02: từ chối tín hiệu không giống dữ liệu cảm biến thật (cực đoan, sai đơn vị, không có trọng lực)."""
+    x = np.asarray(x)
+    if not np.all(np.isfinite(x)):
+        raise ValueError("Dữ liệu có giá trị rỗng hoặc NaN/Inf.")
+    peak = float(np.abs(x).max())
+    if peak > MAX_ABS_VALUE:
+        raise ValueError(f"Giá trị tuyệt đối lớn nhất {peak:.3g} vượt ngưỡng vật lý {MAX_ABS_VALUE:g} (kiểm tra đơn vị g / rad/s).")
+    g = float(np.linalg.norm(x[6:9].mean(axis=1)))
+    lo, hi = GRAVITY_NORM_RANGE
+    if not (lo <= g <= hi):
+        raise ValueError(
+            f"Gia tốc tổng (total_acc) trung bình {g:.2f} g, không phù hợp cảm biến thật (cần {lo}–{hi} g do có trọng lực). "
+            "Kiểm tra thứ tự kênh và đơn vị."
+        )
+    return x
+
+
 def parse_signal_file(path):
     ext = os.path.splitext(path)[1].lower()
     header = None
@@ -215,8 +282,7 @@ def parse_signal_file(path):
     if not rows:
         raise ValueError("Không tìm thấy giá trị số trong tệp.")
     x, n_steps, notes = array_from_matrix(rows, header)
-    if not np.all(np.isfinite(x)):
-        raise ValueError("Dữ liệu có giá trị rỗng hoặc NaN/Inf.")
+    validate_signal(x)
     return x, n_steps, notes
 
 
@@ -471,8 +537,10 @@ def result_html(pred):
         else:
             truth_html = f'<div class="pp-truth bad">{icon(ICON_ALERT, 15)} Khác nhãn thật UCI-HAR: <b>{t["vi"]}</b></div>'
     tip = ""
+    if pred.get("suspicious"):
+        tip += '<div class="pp-hint warn">' + icon(ICON_ALERT, 14) + "<span>Cảnh báo: dự đoán thay đổi khi làm mượt tín hiệu — đầu vào có thể bị nhiễu hoặc can thiệp có chủ đích. Hãy kiểm tra lại nguồn dữ liệu.</span></div>"
     if lvl == "low":
-        tip = '<div class="pp-hint warn">' + icon(ICON_ALERT, 14) + "<span>Độ tin cậy thấp — hãy kiểm tra lại tệp, thứ tự kênh và đơn vị đo (g, rad/s).</span></div>"
+        tip += '<div class="pp-hint warn">' + icon(ICON_ALERT, 14) + "<span>Độ tin cậy thấp — hãy kiểm tra lại tệp, thứ tự kênh và đơn vị đo (g, rad/s).</span></div>"
     return f"""
     <div class="pp-result">
       <div class="pp-result-ico" style="--c:{c['color']}">{icon(POSTURE_ICONS[c['key']], 40, 1.8)}</div>
@@ -700,6 +768,13 @@ def upload_failed(name, reason, channels):
     return tuple(outputs)
 
 
+def _reset_parse_pool():
+    global PARSE_POOL
+    with _POOL_LOCK:
+        old, PARSE_POOL = PARSE_POOL, ThreadPoolExecutor(max_workers=2)
+    old.shutdown(wait=False, cancel_futures=True)
+
+
 def on_upload(file_obj, channels):
     path = file_obj if isinstance(file_obj, str) else getattr(file_obj, "name", "")
     name = os.path.basename(path) or "tệp"
@@ -719,6 +794,7 @@ def on_upload(file_obj, channels):
         x, n_steps, notes = future.result(timeout=PARSE_TIMEOUT_S)
     except FutureTimeout:
         future.cancel()
+        _reset_parse_pool()  # A07: bỏ pool có luồng bị treo để người dùng sau không bị chặn
         return upload_failed(
             name,
             f"Quá {PARSE_TIMEOUT_S} giây vẫn chưa đọc xong tệp (tệp quá lớn hoặc cấu trúc phức tạp).",
@@ -750,6 +826,12 @@ def on_channels(cur, channels):
     return waveform_html(cur, channels)
 
 
+def csv_safe(value):
+    """A08: chặn CSV/formula injection khi mở bằng Excel/Sheets."""
+    v = str(value)
+    return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+
 def export_prediction_csv(pred):
     path = os.path.join(EXPORT_DIR, f"phonepose_ket_qua_{datetime.now():%Y%m%d_%H%M%S}.csv")
     probs = np.asarray(pred["probs"])
@@ -769,21 +851,64 @@ def export_history_csv(history):
         for h in history:
             truth = CLASSES[h["truth"]]["vi"] if h["truth"] is not None else ""
             match = "" if h["truth"] is None else ("co" if h["truth"] == h["pred"] else "khong")
-            w.writerow([h["time"], h["name"], CLASSES[h["pred"]]["vi"], f"{h['conf']:.2f}", truth, match])
+            w.writerow([h["time"], csv_safe(h["name"]), CLASSES[h["pred"]]["vi"], f"{h['conf']:.2f}", truth, match])
     return path
 
 
-def on_classify(cur, history):
+def _smooth(x, k=SQUEEZE_KERNEL):
+    t = torch.from_numpy(np.asarray(x, dtype=np.float32)).unsqueeze(0)
+    w = torch.ones(9, 1, k) / k
+    return torch.nn.functional.conv1d(torch.nn.functional.pad(t, (k // 2, k // 2), mode="replicate"), w, groups=9)
+
+
+def predict_probs(x):
+    """Suy luận một cửa sổ (9 x 128) → (xác suất 6 lớp, cờ 'đáng ngờ').
+
+    A02: kiểm tra tính hợp lệ vật lý. A01: so sánh nhãn trên tín hiệu gốc và đã làm mượt (feature squeezing);
+    lệch nhau là dấu hiệu của nhiễu đối kháng → cờ đáng ngờ.
+    """
+    x = validate_signal(np.asarray(x, dtype=np.float32))
+    tensor = torch.from_numpy(x).unsqueeze(0).to(device)
+    with torch.no_grad():
+        probs = torch.softmax(model(tensor), dim=1).cpu().numpy()[0]
+        squeezed = torch.softmax(model(_smooth(x).to(device)), dim=1).cpu().numpy()[0]
+    return probs, bool(np.argmax(probs) != np.argmax(squeezed))
+
+
+_RATE = defaultdict(deque)
+_RATE_LOCK = threading.Lock()
+
+
+def reset_rate_limit():
+    with _RATE_LOCK:
+        _RATE.clear()
+
+
+def check_rate_limit(key):
+    """A04: cửa sổ trượt 60 giây cho mỗi client."""
+    now = time.time()
+    with _RATE_LOCK:
+        q = _RATE[key]
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= RATE_LIMIT_PER_MIN:
+            raise gr.Error(f"Bạn gửi quá {RATE_LIMIT_PER_MIN} yêu cầu/phút. Vui lòng thử lại sau ít giây.")
+        q.append(now)
+
+
+def on_classify(cur, history, request: gr.Request = None):
     no_change = (gr.update(),) * 7
     if cur is None:
         gr.Warning("Chưa có tín hiệu. Hãy chọn dữ liệu mẫu hoặc tải tệp lên trước.")
         return no_change
     if model is None:
         raise gr.Error(f"Không tải được mô hình cotmix_uci_har.pt: {model_error}")
-    tensor = torch.from_numpy(np.asarray(cur["x"], dtype=np.float32)).unsqueeze(0).to(device)
+    check_rate_limit(getattr(getattr(request, "client", None), "host", None) or "local")
     start = time.perf_counter()
-    with torch.no_grad():
-        probs = torch.softmax(model(tensor), dim=1).cpu().numpy()[0]
+    try:
+        probs, suspicious = predict_probs(cur["x"])
+    except ValueError as exc:
+        raise gr.Error(str(exc))
     ms = (time.perf_counter() - start) * 1000
     pred = {
         "probs": probs.tolist(),
@@ -791,6 +916,7 @@ def on_classify(cur, history):
         "time": datetime.now().strftime("%H:%M:%S %d/%m/%Y"),
         "name": cur["name"],
         "truth": cur["truth"],
+        "suspicious": suspicious,
     }
     best = int(np.argmax(probs))
     history = list(history or []) + [
@@ -1289,6 +1415,7 @@ interface = demo
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 7860))
+    demo.queue(max_size=QUEUE_MAX_SIZE, default_concurrency_limit=QUEUE_CONCURRENCY)
     demo.launch(
         server_name="0.0.0.0",
         server_port=port,
