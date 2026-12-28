@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kết quả trên điện thoại thật · PhonePose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F4F7FC; --surface: #FFF; --surface-2: #F6F9FE; --border: #E3EAF5; --border-strong: #C9D7EC;
+  --text: #0F2747; --text-2: #4A5F7E; --muted: #5F7290; --primary: #1D6FE8; --primary-hover: #155CC7; --primary-soft: #E8F1FE;
+  --success: #0E9F6E; --danger: #D9363E; --danger-soft: #FDECEC; --warn-soft: #FFF5E0;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.6 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+h1, h2, p, dl, dd { margin: 0; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+header { background: #fff; border-bottom: 1px solid var(--border); }
+header div, main { max-width: 960px; margin: auto; padding-inline: 16px; }
+header div { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+.brand { font-size: 19px; font-weight: 800; letter-spacing: -.4px; color: var(--text); text-decoration: none; }
+.brand i { color: var(--primary); font-style: normal; }
+header a.link { display: flex; align-items: center; min-height: 44px; color: var(--primary-hover); font-size: 15px; font-weight: 600; text-decoration: none; }
+main { padding-block: 20px 40px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+h1 { font-size: 23px; line-height: 1.35; letter-spacing: -.015em; }
+h2 { font-size: 17px; line-height: 1.45; }
+.sub { color: var(--text-2); font-size: 15px; max-width: 68ch; }
+.card { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 39, 71, .04), 0 4px 16px rgba(15, 39, 71, .05); display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.nums dt { font-size: 14px; color: var(--muted); }
+.nums dd { font-size: clamp(24px, 7vw, 34px); font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.note { padding: 12px 14px; border-radius: 10px; background: var(--warn-soft); font-size: 15px; }
+.scroll { overflow-x: auto; margin-inline: -16px; padding-inline: 16px; }
+table { border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.cm { border-spacing: 2px; table-layout: fixed; width: 100%; max-width: 560px; }
+.cm th { font-weight: 600; font-size: 12px; line-height: 1.25; }
+.cm thead th { padding: 4px 0; vertical-align: bottom; }
+.cm tbody th { text-align: left; padding-right: 4px; }
+.cm thead td { width: 62px; height: auto; }
+.cm td { height: 42px; text-align: center; border-radius: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cm td.diag { box-shadow: inset 0 0 0 2px var(--primary); }
+.list { width: 100%; }
+.list th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; }
+.list th, .list td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; max-width: 420px; border-radius: 12px; background: #fff; border: 1px solid var(--border); }
+.seg button { min-height: 44px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.seg button[aria-pressed=true] { background: var(--primary-soft); color: var(--primary-hover); }
+.tag { padding: 2px 9px; border-radius: 6px; font-weight: 600; background: var(--surface-2); }
+.tag.ok { background: #E3F7EF; } .tag.bad { background: var(--danger-soft); }
+.muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<header><div><a class="brand" href="/">Phone<i>Pose</i></a><a class="link" href="/phone">Ghi bản mới</a></div></header>
+<main>
+  <div><h1>Kết quả trên điện thoại thật</h1><p class="sub">Tính theo bản ghi 15 giây, tách riêng túi quần và hông. Mọi bản đã phân loại đều được tính, kể cả bản đoán sai. Dữ liệu này chỉ để kiểm thử, không dùng để huấn luyện hay chỉnh tham số.</p></div>
+  <div class="seg" id="seg" role="group" aria-label="Chỗ để máy" hidden><button type="button" data-p="pocket"></button><button type="button" data-p="hip"></button></div>
+  <p id="msg" class="note" role="status">Đang tải…</p>
+  <div id="body" style="display:grid;gap:16px;grid-template-columns:minmax(0,1fr)" hidden>
+    <div class="card"><dl class="nums" id="nums"></dl><p class="sub" id="scope"></p></div>
+    <div class="card"><h2>Ma trận nhầm lẫn</h2><p class="sub">Hàng là hoạt động thật, cột là mô hình đoán. Ô viền xanh là đoán đúng.</p><div class="scroll" tabindex="0" role="region" aria-label="Ma trận nhầm lẫn"><table class="cm" id="cm"></table></div></div>
+    <div class="card"><h2>Từng bản ghi</h2><div class="scroll" tabindex="0" role="region" aria-label="Danh sách bản ghi"><table class="list" id="list"></table></div></div>
+  </div>
+</main>
+<script>
+'use strict';
+const CFG = /*CONFIG*/null;
+const $ = id => document.getElementById(id);
+const C = CFG.classes, SHORT = { walk: 'Đi bộ', upstairs: 'Lên thang', downstairs: 'Xuống thang', sit: 'Ngồi', stand: 'Đứng', lie: 'Nằm' };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = v => v == null ? '–' : (v * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%';
+(async () => {
+  let d;
+  try { const r = await fetch('/phone/api/summary'); d = await r.json(); if (!r.ok) throw new Error(d.error); }
+  catch (e) { $('msg').textContent = 'Không tải được kết quả. ' + (e.message || ''); return; }
+  if (!d.recordings.length) { $('msg').textContent = 'Chưa có bản ghi nào. Mở trang ghi trên điện thoại để bắt đầu.'; return; }
+  const all = d, count = p => all.recordings.filter(r => r.position === p).length;
+  $('seg').hidden = false;
+  for (const b of $('seg').children) {
+    b.textContent = `${b.dataset.p === 'pocket' ? 'Túi quần' : 'Hông'} (${count(b.dataset.p)})`;
+    b.addEventListener('click', () => render(all, b.dataset.p));
+  }
+  render(all, all.recordings[0].position);
+})();
+function render(all, pos) {
+  const d = { ...all.positions[pos], recordings: all.recordings.filter(r => r.position === pos) };
+  for (const b of $('seg').children) b.setAttribute('aria-pressed', b.dataset.p === pos);
+  $('body').hidden = !d.recordings.length;
+  if (!d.recordings.length) { $('msg').hidden = false; $('msg').textContent = 'Chưa có bản ghi nào ở vị trí này.'; return; }
+  const notes = pos === 'pocket' ? ['Mô hình học từ máy đeo ở hông. Trong túi quần, Ngồi thường bị đoán thành Nằm vì đùi nằm ngang.'] : [];
+  if (d.n && d.classes_tested < 6) notes.push(`Mới thử ${d.classes_tested}/6 hoạt động, macro-F1 chưa phản ánh đủ sáu lớp.`);
+  if (d.n && d.n < 30) notes.push(`Mới có ${d.n} bản ghi, các con số còn dao động nhiều.`);
+  if (d.counts.unclassified) notes.push(`${d.counts.unclassified} bản đã lưu nhưng chưa phân loại, chưa được tính.`);
+  if (d.counts.discarded) notes.push(`${d.counts.discarded} bản bị người ghi bỏ trước khi xem kết quả, không được tính.`);
+  $('msg').hidden = !notes.length; $('msg').textContent = notes.join(' ');
+  const right = d.confusion.reduce((s, r, i) => s + r[i], 0);
+  $('nums').innerHTML = `<div><dt>Accuracy</dt><dd>${pct(d.accuracy)}</dd></div><div><dt>Macro-F1</dt><dd>${pct(d.macro_f1)}</dd></div><div><dt>Đúng / tổng</dt><dd>${right}/${d.n}</dd></div>`;
+  $('scope').textContent = `${d.n} bản ghi của ${d.people} người. Macro-F1 lấy trung bình trên các lớp có trong nhãn thật hoặc dự đoán.`;
+  const max = Math.max(1, ...d.confusion.flat());
+  $('cm').innerHTML = `<thead><tr><td></td>${C.map(c => `<th scope="col">${SHORT[c.key]}</th>`).join('')}</tr></thead><tbody>` + d.confusion.map((r, i) =>
+    `<tr><th scope="row">${SHORT[C[i].key]}</th>${r.map((v, j) => { const a = v / max; return `<td class="${i === j ? 'diag' : ''}" style="background:rgba(29,111,232,${v ? .12 + .88 * a : .04});color:${a > .6 ? '#fff' : v ? '#0F2747' : '#5F7290'}">${v}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+  $('list').innerHTML = '<thead><tr><th>Lúc ghi</th><th>Hoạt động thật</th><th>Mô hình đoán</th><th>Kết quả</th><th>Người</th><th>Máy</th><th>Tần số</th></tr></thead><tbody>' + d.recordings.map(r => {
+    const state = r.state === 'discarded' ? '<span class="tag">Đã bỏ</span>' : r.pred == null ? '<span class="tag">Chưa phân loại</span>' : r.pred === r.label ? '<span class="tag ok">Đúng</span>' : '<span class="tag bad">Sai</span>';
+    return `<tr><td>${new Date(r.created_at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td>${C[r.label].vi}</td><td>${r.pred == null ? '–' : `${C[r.pred].vi} <span class="muted">${pct(r.conf)}</span>`}</td><td>${state}${r.wear_ok ? '' : ' <span class="tag bad">Đeo sai chiều</span>'}</td><td>${esc(r.person)}</td><td>${esc(r.device)}, ${esc(r.os)}</td><td>${r.rate_hz.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} Hz</td></tr>`;
+  }).join('') + '</tbody>';
+}
+</script>
+</body>
+</html>

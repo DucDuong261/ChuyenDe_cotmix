@@ -2,3 +2,5 @@
 # torch bản CPU được cài riêng từ index của PyTorch (xem Dockerfile).
 gradio>=5,<7
 numpy
+scipy
+qrcode
