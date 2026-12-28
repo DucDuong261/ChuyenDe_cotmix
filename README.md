@@ -182,3 +182,32 @@ Trước khi bắt đầu huấn luyện, cần xác nhận `DATASET_ROOT` trỏ
 Việc kết hợp DINOv3 với CoTMix cho UCI-HAR đòi hỏi phải giải quyết sự khác biệt giữa dữ liệu chuỗi thời gian và dữ liệu hình ảnh. Bộ mã hóa gốc của CoTMix được thiết kế để học đặc trưng từ tín hiệu cảm biến biến thiên theo thời gian, trong khi DINOv3 được thiết kế chủ yếu để xử lý ảnh. Vì vậy, cần có bước chuyển tín hiệu thành biểu diễn dạng ảnh trước khi đưa dữ liệu vào DINOv3, đồng thời điều chỉnh kết nối với bộ phân loại để phù hợp với đặc trưng đầu ra.
 
 Script chuyển đổi dữ liệu tạo ra các file `.pt` theo subject để DataLoader của CoTMix có thể sử dụng. Tuy nhiên, cách chia lại dữ liệu trong script khác với giao thức chính thức của UCI-HAR và cần được ghi rõ trong báo cáo. Cuối cùng, mọi khẳng định về thay đổi cụ thể trong encoder, phương pháp chuyển tín hiệu thành ảnh và cấu hình huấn luyện cần được xác nhận từ mã nguồn của phiên bản đang chạy. Hiệu quả của DINOv3 trong bài toán này phải được đánh giá bằng thực nghiệm, không thể suy ra chỉ từ việc sử dụng một mô hình thị giác đã được huấn luyện trước.
+
+## Ghi bằng điện thoại (PhonePose)
+
+Ghi cảm biến thật trên điện thoại, phân loại ngay và lưu làm dữ liệu kiểm thử.
+
+```
+winget install Cloudflare.cloudflared   # chỉ cần một lần; nếu không cài, chương trình dùng Gradio share
+python app.py --phone
+```
+
+Nếu phần mềm bảo mật chặn đường hầm, cho điện thoại vào cùng Wi-Fi rồi chạy `python app.py --phone --tunnel lan` (cần thư viện `cryptography`). Chứng chỉ do máy tự ký nên trình duyệt sẽ cảnh báo một lần.
+
+Cửa sổ lệnh in mã QR, địa chỉ HTTPS và mật khẩu. Đặt sẵn mật khẩu bằng biến `PHONEPOSE_PASSWORD` (từ 8 ký tự). Chạy `python app.py` như cũ thì trang `/phone` chỉ mở được trên chính máy tính đó.
+
+- Trên điện thoại, bấm **Ghi trực tiếp** ở mục Nạp dữ liệu. Có hai chỗ để máy: túi quần trước (không cần dây đeo) và hông trái như UCI-HAR.
+- Trục cảm biến theo quy ước cố định của Chrome và Safari (xem `convention()` trong `phone/dsp.py`). Lúc bạn cất máy, chương trình tự đối chiếu con quay với gia tốc và cảnh báo nếu máy không theo quy ước.
+- Túi quần: máy đo hướng đặt lúc bạn đứng yên rồi xoay tín hiệu về hệ trục UCI-HAR. Khi ngồi, đùi nằm ngang nên Ngồi thường bị đoán thành Nằm. Thống kê hai vị trí được tách riêng.
+- Xử lý tín hiệu nằm ở `phone/dsp.py`. Đối chiếu với dữ liệu gốc: `python tools/doi_chieu_uci_har.py`.
+- Bản ghi nằm ở `phone_recordings/` (không đưa lên Git), tổng hợp tại `/phone/summary`. Dữ liệu này không dùng để huấn luyện hay chỉnh tham số.
+- Bản đã phân loại luôn được tính vào thống kê. Chỉ bỏ được bản ghi trước khi xem kết quả.
+- Kiểm thử: `pytest tests/test_03_phone_dsp.py tests/test_04_phone_web.py`.
+
+## 100 mẫu mô phỏng từ UCI-HAR
+
+`CoTMix/samples/uci_har_simulated_100.npz` gồm 100 cửa sổ biến đổi từ dữ liệu gốc của 20 người không có trong các kịch bản huấn luyện. Đây không phải bản ghi điện thoại thật và không dùng để huấn luyện.
+
+- Tạo lại: `python tools/mo_phong_uci_har.py --force`
+- Chạy qua mô hình: `python tools/danh_gia_mo_phong.py`
+- Kết quả: `evidence/mo_phong_100/BAO_CAO.md`
