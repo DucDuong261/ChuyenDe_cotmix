@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Ghi bằng điện thoại · PhonePose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F4F7FC; --surface: #FFF; --surface-2: #F6F9FE; --border: #E3EAF5; --border-strong: #C9D7EC;
+  --text: #0F2747; --text-2: #4A5F7E; --muted: #5F7290;
+  --primary: #1D6FE8; --primary-hover: #155CC7; --primary-soft: #E8F1FE;
+  --success: #0E9F6E; --success-soft: #E3F7EF; --danger: #D9363E; --danger-soft: #FDECEC; --warn: #B26A00; --warn-soft: #FFF5E0;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.6 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+svg { flex: none; }
+
+header { position: sticky; top: 0; z-index: 5; background: rgba(255, 255, 255, .96); border-bottom: 1px solid var(--border); }
+header div { display: flex; align-items: center; justify-content: space-between; max-width: 480px; margin: auto; padding: 0 16px; min-height: 56px; }
+.brand { font-size: 19px; font-weight: 800; letter-spacing: -.4px; color: var(--text); text-decoration: none; }
+.brand i { color: var(--primary); font-style: normal; }
+header a.link { display: flex; align-items: center; min-height: 44px; color: var(--primary-hover); font-size: 15px; font-weight: 600; text-decoration: none; }
+
+main { max-width: 480px; margin: auto; padding: 20px 16px calc(32px + env(safe-area-inset-bottom)); display: grid; gap: 16px; }
+main > section { display: grid; gap: 16px; }
+h1 { font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.015em; }
+h2, legend { font-size: 17px; font-weight: 700; line-height: 1.45; }
+.sub { color: var(--text-2); font-size: 15px; }
+.card { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 39, 71, .04), 0 4px 16px rgba(15, 39, 71, .05); display: grid; gap: 12px; min-width: 0; }
+
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); font-weight: 600; text-decoration: none; color: var(--text); }
+.btn.primary { min-height: 54px; border-color: var(--primary); background: var(--primary); color: #fff; font-size: 17px; }
+.btn.primary:active { background: var(--primary-hover); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.act { position: relative; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 12px; font-size: 15px; font-weight: 500; line-height: 1.3; }
+.act input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.act:has(:checked) { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); font-weight: 600; }
+.act:has(:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
+.act svg { color: var(--c); }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fields label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; min-width: 0; }
+.fields input { width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: #fff; font-size: 16px; font-weight: 400; }
+.fields input[aria-invalid=true] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.hint { font-size: 14px; color: var(--muted); }
+
+.note { padding: 12px 14px; border-radius: 10px; background: var(--surface-2); font-size: 15px; line-height: 1.55; }
+.note.warn { background: var(--warn-soft); }
+.note.bad { background: var(--danger-soft); }
+.note.ok { background: var(--success-soft); }
+.note b { font-weight: 700; }
+
+.wear { display: grid; grid-template-columns: 116px 1fr; gap: 14px; align-items: center; }
+.wear ol { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; counter-reset: w; }
+.wear li { padding-left: 24px; position: relative; counter-increment: w; }
+.wear li::before { content: counter(w); position: absolute; left: 0; font-weight: 700; color: var(--primary-hover); }
+.wear svg { width: 116px; height: auto; }
+
+/* Chỗ để máy */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.seg label { position: relative; display: grid; place-items: center; min-height: 44px; border-radius: 9px; font-weight: 600; font-size: 15px; color: var(--text-2); }
+.seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.seg label:has(:checked) { background: #fff; color: var(--primary-hover); box-shadow: 0 1px 4px rgba(15, 39, 71, .16); }
+.seg label:has(:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* Màn khóa khi ghi */
+#lock { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 16px; padding: calc(32px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); background: var(--text); color: #fff; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+#lock.rec { background: #0B3B86; }
+#lock h2 { font-size: 24px; }
+#lock p { color: #D5E1F5; }
+.dial { position: relative; display: grid; place-items: center; width: min(68vw, 270px); aspect-ratio: 1; }
+.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.dial circle { fill: none; stroke-width: 7; stroke: rgba(255, 255, 255, .18); }
+.dial circle + circle { stroke: #fff; stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 289; }
+.dial b { font-size: 92px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+#hold { position: relative; overflow: hidden; width: 100%; max-width: 340px; min-height: 60px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 12px; background: transparent; color: #fff; font-weight: 600; touch-action: none; }
+#hold::before { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, .3); transform: scaleX(0); transform-origin: left; }
+#hold.on::before { transform: scaleX(1); transition: transform var(--hold, 2s) linear; }
+
+/* Kết quả */
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.facts dt { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.facts dd small { font-size: 13px; font-weight: 500; color: var(--text-2); }
+.facts dd { white-space: nowrap; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.plot h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 14px; font-weight: 600; }
+.plot h3 > span { display: flex; gap: 12px; font-weight: 500; color: var(--text-2); }
+.plot h3 i { display: inline-block; width: 12px; height: 3px; margin-right: 4px; border-radius: 2px; vertical-align: middle; }
+.plot .box { position: relative; padding-left: 38px; margin-top: 6px; }
+.plot svg { display: block; width: 100%; height: 92px; background: var(--surface-2); border-radius: 6px; }
+.plot polyline { fill: none; stroke-width: 1.3; vector-effect: non-scaling-stroke; }
+.plot line { stroke: #B9C8DF; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.plot em { position: absolute; left: 0; width: 33px; text-align: right; font-style: normal; font-size: 12px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.xax { display: flex; justify-content: space-between; padding-left: 38px; font-size: 12px; color: var(--muted); }
+.pred { display: flex; align-items: center; gap: 14px; }
+.pred > span { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, white); }
+.pred b { display: block; font-size: 22px; line-height: 1.3; }
+.rank { display: grid; gap: 6px; font-size: 14px; }
+.rank li { display: grid; grid-template-columns: 136px 1fr 50px; gap: 8px; align-items: center; }
+.rank li div { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.rank li i { display: block; height: 100%; }
+.rank b { text-align: right; font-variant-numeric: tabular-nums; }
+.wins { display: grid; gap: 2px; font-size: 14px; }
+.wins li { display: grid; grid-template-columns: 96px 1fr 50px; gap: 8px; align-items: center; min-height: 34px; border-bottom: 1px solid var(--border); }
+.wins li:last-child { border: 0; }
+.wins span:first-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.wins b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+</style>
+</head>
+<body>
+<header><div><a class="brand" href="/">Phone<i>Pose</i></a><a class="link" id="to-summary" href="/phone/summary">Kết quả tổng hợp</a><button class="btn" id="close" type="button" style="width:auto;min-height:44px" hidden>Đóng</button></div></header>
+<main>
+  <!-- 1. Chuẩn bị -->
+  <section id="s-setup">
+    <div><h1>Ghi bằng điện thoại</h1><p class="sub">Bỏ máy vào túi quần hoặc cài ở hông, ghi 15 giây, xem mô hình đoán đúng hay sai.</p></div>
+    <p class="note bad" id="env" role="alert" hidden></p>
+    <div class="note bad" id="cancelled" role="alert" hidden></div>
+
+    <fieldset class="card"><legend style="float:left">Hoạt động bạn sắp làm</legend>
+      <div class="acts" id="acts" style="clear:both;margin-top:0"></div>
+    </fieldset>
+
+    <div class="card">
+      <div class="fields">
+        <label>Mã người ghi<input id="person" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="VD: P01"></label>
+        <label>Tên máy<input id="model" maxlength="60" autocomplete="off" spellcheck="false" placeholder="VD: iPhone 13"></label>
+      </div>
+      <p class="hint">Dùng mã thay cho họ tên. Mã chỉ gồm chữ không dấu, số và gạch nối.</p>
+    </div>
+
+    <div class="card">
+      <h2 id="where-h">Để máy ở đâu</h2>
+      <div class="seg" role="radiogroup" aria-labelledby="where-h"><label><input type="radio" name="pos" value="pocket" checked>Túi quần</label><label><input type="radio" name="pos" value="hip">Hông</label></div>
+      <div class="wear" id="w-pocket">
+        <svg viewBox="-14 0 122 150" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Điện thoại dựng đứng trong túi quần trước, màn hình quay ra ngoài">
+          <path d="M14 12h66l6 132H56l-9-84-9 84H8z" stroke="#C9D7EC" stroke-width="3" fill="#fff"/><path d="M14 22h67" stroke="#C9D7EC" stroke-width="3"/>
+          <rect x="54" y="30" width="22" height="42" rx="4" fill="#E8F1FE" stroke="#0F2747" stroke-width="2.6"/><path d="M50 40c8 5 20 5 31 1" stroke="#1D6FE8" stroke-width="3"/>
+          <path d="M65 48v14M60 57l5 5 5-5" stroke="#1D6FE8" stroke-width="2.4"/>
+        </svg>
+        <ol><li>Bỏ máy <b>dựng đứng</b> vào <b>túi quần trước</b>, đầu máy lên hay xuống đều được.</li><li><b>Màn hình quay ra ngoài</b>, không áp vào đùi.</li><li><b>Đứng yên</b> khi máy bảo, để PhonePose đo hướng máy trong túi.</li></ol>
+      </div>
+      <div class="wear" id="w-hip" hidden>
+        <svg viewBox="-20 0 122 150" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Điện thoại nằm ngang ở hông trái, cạnh phải hướng lên, đầu máy hướng về phía trước">
+          <path d="M34 6c-6 22-8 40-6 62M88 6c4 24 6 42 4 62M28 68c-4 26-3 50 0 78M92 68c2 28 0 52-4 78" stroke="#C9D7EC" stroke-width="3"/>
+          <path d="M27 60c20 7 46 7 66 0" stroke="#C9D7EC" stroke-width="7"/>
+          <rect x="26" y="66" width="68" height="36" rx="6" fill="#fff" stroke="#0F2747" stroke-width="3"/>
+          <path d="M32 66h56" stroke="#1D6FE8" stroke-width="5"/>
+          <circle cx="33" cy="84" r="2" fill="#0F2747"/>
+          <path d="M60 56V34M53 41l7-8 7 8" stroke="#1D6FE8" stroke-width="3"/>
+          <path d="M18 84H-4M3 77l-7 7 7 7" stroke="#5F7290" stroke-width="2.5"/>
+          <g font-family="Be Vietnam Pro,sans-serif" font-size="10" font-weight="600" text-anchor="middle"><text x="60" y="25" fill="#155CC7">cạnh phải</text><text x="60" y="88" fill="#4A5F7E">màn hình</text><text x="4" y="106" fill="#4A5F7E">trước</text></g>
+        </svg>
+        <ol><li>Cài máy vào thắt lưng, bên <b>hông trái</b>.</li><li>Máy <b>nằm ngang</b>, <b>cạnh phải hướng lên</b> trên.</li><li><b>Màn hình quay ra ngoài</b>, máy ôm chặt vào người.</li></ol>
+      </div>
+      <p class="hint" id="pos-hint"></p>
+      <p class="note warn" id="pos-warn" hidden></p>
+    </div>
+
+    <button class="btn primary" id="start" type="button">Bắt đầu</button>
+    <p class="hint" id="start-hint"></p>
+  </section>
+
+  <!-- 2. Kết quả -->
+  <section id="s-result" hidden>
+    <div><h1 id="r-title" tabindex="-1">Bản ghi</h1><p class="sub" id="r-sub"></p></div>
+    <div class="card" id="r-send" hidden><p id="r-send-msg" role="status"></p><button class="btn primary" id="resend" type="button" hidden>Gửi lại</button></div>
+    <div id="r-body" style="display:grid;gap:16px" hidden>
+      <p class="note warn" id="r-wear" role="alert" hidden></p>
+      <div class="card" id="r-pred" aria-live="polite" hidden></div>
+      <button class="btn primary" id="classify" type="button">Phân loại</button>
+      <div class="card">
+        <dl class="facts" id="r-facts"></dl>
+        <div id="r-plots" style="display:grid;gap:14px"></div>
+        <p class="hint">Tín hiệu sau xử lý, đã bỏ 1,5 giây đầu và cuối.</p>
+      </div>
+      <button class="btn primary" id="use" type="button" hidden>Dùng bản ghi này</button>
+      <button class="btn" id="again" type="button">Ghi lại</button>
+      <p class="hint" id="again-hint"></p>
+      <div class="two" id="csvs"><a class="btn" id="csv9" download>Tải CSV 9 kênh</a><a class="btn" id="csvraw" download>Tải CSV thô</a></div>
+    </div>
+    <button class="btn" id="drop" type="button" hidden>Bỏ và ghi lại</button>
+  </section>
+</main>
+
+<div id="lock" role="dialog" aria-modal="true" aria-labelledby="lk-title" hidden>
+  <div><h2 id="lk-title"></h2><p id="lk-text"></p></div>
+  <div class="dial"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" id="lk-ring"/></svg><b id="lk-num"></b></div>
+  <button id="hold" type="button"></button>
+</div>
+
+<script>
+'use strict';
+const CFG = /*CONFIG*/null;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const vi = (v, d = 1) => v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ico = (c, n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.icon}</svg>`;
+const mem = { get(k) { try { return localStorage.getItem('pp_' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('pp_' + k, v); } catch { /* chế độ riêng tư */ } } };
+const byKey = k => CFG.classes.find(c => c.key === k);
+class Cancel extends Error {}
+const EMBED = window.self !== window.top;      // đang mở trong trang chính, từ nút Ghi trực tiếp
+const tellApp = m => parent.postMessage({ phonepose: m.type, id: m.id }, location.origin);
+const position = () => document.querySelector('[name=pos]:checked').value;
+
+function show(id) {
+  for (const s of ['s-setup', 's-result']) $(s).hidden = s !== id;
+  scrollTo(0, 0);
+}
+async function post(url, body) {
+  let res;
+  try { res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
+  catch { throw Object.assign(new Error('Không kết nối được tới máy tính. Kiểm tra mạng rồi gửi lại.'), { network: true }); }
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) return data;
+  if (res.status === 401) throw Object.assign(new Error('Phiên đăng nhập đã hết. Mở tab mới để đăng nhập, rồi quay lại đây bấm Gửi lại.'), { network: true });
+  throw Object.assign(new Error(data.error || `Máy chủ báo lỗi ${res.status}.`), { network: res.status >= 500 || res.status === 429 });
+}
+
+/* ---------- Thiết bị ---------- */
+const device = { os: '', ua: navigator.userAgent };
+(async () => {
+  const ua = device.ua;
+  let m;
+  if ((m = ua.match(/(?:iPhone|CPU) OS (\d+(?:_\d+)*)/))) device.os = 'iOS ' + m[1].replace(/_/g, '.');
+  else if ((m = ua.match(/Android (\d+(?:\.\d+)*)/))) device.os = 'Android ' + m[1];
+  else if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) device.os = 'iPadOS';   // iPad tự nhận là máy Mac
+  else device.os = navigator.platform || 'không rõ';
+  let model = mem.get('model') || '';
+  try {
+    const h = await navigator.userAgentData?.getHighEntropyValues(['model', 'platformVersion']);
+    if (h?.model && !model) model = h.model;
+    if (h?.platformVersion && /Android/.test(ua)) device.os = 'Android ' + h.platformVersion; // UA rút gọn luôn ghi "Android 10"
+  } catch { /* trình duyệt không hỗ trợ */ }
+  if (!$('model').value) $('model').value = model;
+})();
+const deviceInfo = () => ({ ...device, model: $('model').value.trim() });
+
+/* ---------- Âm báo, rung, giữ sáng ---------- */
+let audio = null;
+function unlockAudio() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { audio = null; }
+}
+function beep(freq = 880, ms = 120, delay = 0) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
+  o.frequency.value = freq; g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + ms / 1000);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + ms / 1000);
+}
+// Trong túi không nhìn được màn hình, nên đọc to từng bước nếu máy có giọng tiếng Việt
+function speak(text) {
+  try {
+    const voices = speechSynthesis.getVoices();
+    if (voices.length && !voices.some(v => /^vi/i.test(v.lang))) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'vi-VN'; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch { /* không hỗ trợ đọc */ }
+}
+let wake = null;
+async function keepAwake() { try { wake = await navigator.wakeLock.request('screen'); return true; } catch { wake = null; return false; } }
+function letSleep() { wake?.release().catch(() => {}); wake = null; }
+
+/* ---------- Cảm biến ---------- */
+const sensor = {
+  buf: null, last: 0, empty: 0, useStamp: null,
+  on(e) {
+    const a = e.accelerationIncludingGravity, r = e.rotationRate, now = performance.now();
+    if (!a || a.x == null || a.y == null || a.z == null || !r || r.alpha == null || r.beta == null || r.gamma == null) { sensor.empty++; return; }
+    if (sensor.useStamp === null) sensor.useStamp = Math.abs(e.timeStamp - now) < 5000;
+    sensor.last = now;
+    if (!sensor.buf) return;
+    sensor.buf.t.push(+(sensor.useStamp ? e.timeStamp : now).toFixed(3));
+    sensor.buf.acc.push([a.x, a.y, a.z]);
+    sensor.buf.rot.push([r.alpha, r.beta, r.gamma]);
+  },
+  start() { this.last = 0; this.empty = 0; this.useStamp = null; this.buf = null; addEventListener('devicemotion', this.on); },
+  stop() { removeEventListener('devicemotion', this.on); const b = this.buf; this.buf = null; return b; },
+  record() { this.buf = { t: [], acc: [], rot: [] }; },
+  take() { const b = this.buf; this.buf = null; return b; },
+  span() { const t = this.buf?.t; return t?.length ? t[t.length - 1] - t[0] : 0; },
+  async ready() {
+    const end = performance.now() + 2000;
+    while (!this.last && performance.now() < end) await sleep(50);
+    if (!this.last) throw new Cancel(this.empty ? 'Máy không có con quay hồi chuyển, hoặc trình duyệt không cho đọc.' : 'Trình duyệt không gửi dữ liệu cảm biến. Hãy bật quyền Cảm biến chuyển động cho trang này rồi thử lại.');
+  },
+};
+// iOS chỉ cho xin quyền ngay trong thao tác bấm: hàm này phải được gọi trước mọi lệnh await
+function askPermission() {
+  const ask = window.DeviceMotionEvent?.requestPermission;
+  if (typeof ask !== 'function') return Promise.resolve();
+  return ask.call(DeviceMotionEvent).then(
+    s => { if (s !== 'granted') throw new Cancel('Bạn chưa cho phép đọc cảm biến. Tải lại trang, bấm Bắt đầu rồi chọn Cho phép.'); },
+    () => { throw new Cancel('Không xin được quyền cảm biến. Hãy bấm lại nút Bắt đầu.'); });
+}
+function envProblem() {
+  if (!window.isSecureContext) return 'Trang này chưa chạy trên HTTPS nên trình duyệt khóa cảm biến. Hãy mở bằng địa chỉ https:// trong mã QR.';
+  if (!window.DeviceMotionEvent) return 'Trình duyệt này không hỗ trợ cảm biến chuyển động. Hãy dùng Chrome trên Android hoặc Safari trên iPhone.';
+  return '';
+}
+
+/* ---------- Màn khóa ---------- */
+let failRun = null;            // hủy lượt đang chạy, kèm lý do
+function lockScreen(on) {
+  $('lock').hidden = !on;
+  document.body.style.overflow = on ? 'hidden' : '';
+  document.querySelector('main').inert = on;
+  document.querySelector('header').inert = on;
+}
+for (const ev of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick'])
+  $('lock').addEventListener(ev, e => e.preventDefault(), { passive: false });
+let holdTimer = 0;
+const holdS = () => position() === 'pocket' ? 4 : 2;   // vải túi có thể tự chạm màn hình
+$('hold').addEventListener('pointerdown', () => { $('hold').classList.add('on'); holdTimer = setTimeout(() => failRun?.('Bạn đã hủy bản ghi.'), holdS() * 1000); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave'])
+  $('hold').addEventListener(ev, () => { $('hold').classList.remove('on'); clearTimeout(holdTimer); });
+$('hold').addEventListener('keydown', e => { if (e.key === 'Escape') failRun?.('Bạn đã hủy bản ghi.'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) failRun?.('Trang bị ẩn giữa chừng: màn hình tắt, có cuộc gọi hoặc bạn chuyển ứng dụng.'); });
+addEventListener('pagehide', () => failRun?.('Trang bị đóng giữa chừng.'));
+addEventListener('popstate', () => { if (failRun) history.pushState(null, ''); }); // vuốt quay lại khi đang ghi
+
+function dial(title, text, num, frac) {
+  if ($('lk-title').textContent !== title) $('lk-title').textContent = title;
+  $('lk-text').textContent = text;
+  $('lk-num').textContent = num;
+  $('lk-ring').style.strokeDashoffset = 289 * (1 - frac);
+}
+// Chạy fn(alive) và cho phép hủy từ bên ngoài. alive() ném lỗi nếu đã hủy hoặc mất tín hiệu.
+async function guarded(fn) {
+  let reason = '';
+  failRun = r => { reason = reason || r; };
+  const alive = () => {
+    if (reason) throw new Cancel(reason);
+    if (sensor.last && performance.now() - sensor.last > 1000) throw new Cancel('Mất tín hiệu cảm biến hơn 1 giây.');
+  };
+  try { return await fn(alive); } finally { failRun = null; }
+}
+
+/* ---------- Ghi ---------- */
+let current = null;            // { payload, saved, pred }
+function cancelled(msg) {
+  show('s-setup');
+  $('cancelled').innerHTML = `<b>Bản ghi đã bị hủy.</b> ${esc(msg)} Không có gì được lưu.`;
+  $('cancelled').hidden = false;
+}
+function checkForm() {
+  const label = document.querySelector('[name=act]:checked')?.value;
+  const person = $('person').value.trim(), model = $('model').value.trim();
+  const okP = /^[A-Za-z0-9_-]{1,16}$/.test(person);
+  $('person').setAttribute('aria-invalid', !okP);
+  $('model').setAttribute('aria-invalid', !model);
+  const say = m => { $('cancelled').textContent = m; $('cancelled').hidden = false; scrollTo({ top: 0 }); };
+  $('cancelled').hidden = true;
+  if (!label) return say('Hãy chọn hoạt động bạn sắp làm.');
+  if (!okP) return say('Mã người ghi chỉ gồm chữ không dấu, số và gạch nối, ví dụ P01.');
+  if (!model) return say('Hãy nhập tên máy.');
+  mem.set('person', person); mem.set('model', model);
+  return { label, person, position: position() };
+}
+// Độ dao động lớn nhất trên ba trục, m/s²
+function swing(acc) {
+  return Math.max(...[0, 1, 2].map(k => {
+    const m = acc.reduce((s, a) => s + a[k], 0) / acc.length;
+    return Math.sqrt(acc.reduce((s, a) => s + (a[k] - m) ** 2, 0) / acc.length);
+  }));
+}
+function posState() {
+  const p = position(), label = document.querySelector('[name=act]:checked')?.value;
+  mem.set('pos', p);
+  $('w-pocket').hidden = p !== 'pocket'; $('w-hip').hidden = p !== 'hip';
+  $('pos-hint').textContent = p === 'pocket' ? 'Trên iPhone, tắt chế độ im lặng và tăng âm lượng để nghe hướng dẫn từ trong túi.'
+    : 'Cạnh phải là cạnh bên phải khi bạn cầm máy đứng. Không có dây đeo thì cài máy vào cạp quần, hoặc dùng tay áp chặt máy vào hông.';
+  $('start-hint').textContent = p === 'pocket' ? 'Bấm xong bạn có 8 giây để bỏ máy vào túi, rồi đứng yên 4 giây. Sau đó máy báo vào tư thế và ghi 15 giây. Đừng bấm nút nguồn.'
+    : 'Bấm xong bạn có 5 giây để cài máy vào hông, sau đó máy ghi 15 giây. Đừng khóa màn hình hay chuyển ứng dụng.';
+  $('pos-warn').hidden = !(p === 'pocket' && (label === 'sit' || label === 'lie'));
+  $('pos-warn').textContent = label === 'sit' ? 'Khi ngồi, đùi nằm ngang nên máy trong túi thấy giống hệt lúc nằm. Mô hình nhiều khả năng sẽ đoán thành Nằm. Muốn thử Ngồi cho đúng, hãy chọn Hông.'
+    : 'Trong túi quần, nằm và ngồi cho tín hiệu gần giống nhau, nên đoán đúng Nằm ở đây chưa nói lên nhiều.';
+}
+$('start').addEventListener('click', async () => {
+  const form = checkForm();
+  if (!form) return;
+  const permission = askPermission();   // phải nằm trước await đầu tiên
+  unlockAudio();
+  const c = byKey(form.label), pocket = form.position === 'pocket';
+  speak(pocket ? 'Bỏ máy vào túi trước, màn hình quay ra ngoài.' : 'Cài máy vào hông trái.');
+  $('hold').textContent = `Giữ ${holdS()} giây để hủy`;
+  $('hold').style.setProperty('--hold', holdS() + 's');
+  $('start').disabled = true;
+  try {
+    await permission;
+    history.pushState(null, '');
+    sensor.start();
+    lockScreen(true);
+    dial('Đang mở cảm biến', '', '', 0);
+    const lit = await keepAwake();
+    const buf = await guarded(async alive => {
+      await sensor.ready();
+      const countdown = async (secs, title, text) => {
+        const t0 = performance.now();
+        for (let shown = secs + 1; ;) {
+          alive();
+          const left = secs * 1000 - (performance.now() - t0), n = Math.ceil(left / 1000);
+          if (left <= 0) return;
+          if (n < shown) { shown = n; if (n <= 5) beep(660, 90); }
+          dial(title, text, n, 1 - left / secs / 1000);
+          await sleep(50);
+        }
+      };
+      const capture = async (secs, title, text) => {
+        sensor.record();
+        while (sensor.span() < secs * 1000) {
+          alive();
+          const left = secs - sensor.span() / 1000;
+          dial(title, text, Math.ceil(left), 1 - left / secs);
+          await sleep(50);
+        }
+        alive();
+        return sensor.take();
+      };
+      const dark = lit ? '' : ' Máy này không giữ sáng được, đừng để màn hình tắt.';
+      let still = null, motion = null;
+      sensor.record();           // động tác cất máy: máy chủ dùng để đối chiếu quy ước trục
+      if (pocket) {
+        await countdown(8, 'Bỏ máy vào túi trước', 'Dựng đứng, màn hình quay ra ngoài, rồi đứng yên.' + dark);
+        speak('Đứng yên.');
+        await countdown(1, 'Đứng yên', 'Chuẩn bị đo hướng máy trong túi.');
+        motion = sensor.take();
+        still = await capture(CFG.stillS, 'Đứng yên', 'Đang đo hướng máy trong túi.');
+        if (swing(still.acc) > CFG.stillStd) throw new Cancel('Bạn chưa đứng yên lúc đo hướng máy.');
+        const [say, secs] = { sit: ['Ngồi xuống.', 6], lie: ['Nằm xuống.', 10], stand: ['Cứ đứng yên.', 2] }[c.key] || ['Bắt đầu ' + c.vi.toLowerCase() + '.', 4];
+        beep(880, 150); speak(say);
+        await countdown(secs, say.slice(0, -1), 'Sắp ghi. Vào tư thế và làm đều.');
+      } else {
+        await countdown(5, 'Cài máy vào hông trái', 'Cạnh phải hướng lên, màn hình ra ngoài.' + dark);
+        motion = sensor.take();
+      }
+      $('lock').classList.add('rec');
+      beep(1100, 300);
+      const startedAt = new Date().toISOString();
+      const main = await capture(CFG.recordS, 'Đang ghi: ' + c.vi, 'Cứ làm đều cho tới khi nghe hai tiếng bíp.');
+      return Object.assign(main, { startedAt, still, motion });
+    });
+    speak('Xong rồi.');
+    beep(1100, 220); beep(1450, 380, .28);
+    navigator.vibrate?.([250, 120, 250]);
+    let gap = 0;
+    for (let i = 1; i < buf.t.length; i++) gap = Math.max(gap, buf.t[i] - buf.t[i - 1]);
+    const hz = (buf.t.length - 1) / (buf.t[buf.t.length - 1] - buf.t[0]) * 1000;
+    if (gap > CFG.maxGapMs) throw new Cancel(`Mất mẫu: có đoạn ${Math.round(gap)} ms không nhận được dữ liệu.`);
+    if (hz < CFG.minHz) throw new Cancel(`Cảm biến chỉ đạt ${vi(hz)} Hz, cần từ ${CFG.minHz} Hz. Hãy tắt chế độ tiết kiệm pin.`);
+    current = { payload: { ...form, still: buf.still, device: deviceInfo(), motion: buf.motion, started_at: buf.startedAt, t: buf.t, acc: buf.acc, rot: buf.rot } };
+    lockScreen(false);
+    send();
+  } catch (e) {
+    lockScreen(false);
+    if (!(e instanceof Cancel)) console.error(e);
+    navigator.vibrate?.(500); beep(300, 500);
+    cancelled(e instanceof Cancel ? e.message : 'Lỗi không mong đợi: ' + e.message);
+  } finally {
+    sensor.stop(); letSleep();
+    $('lock').classList.remove('rec');
+    $('start').disabled = false;
+  }
+});
+
+/* ---------- Gửi, xem, phân loại ---------- */
+async function send() {
+  show('s-result');
+  const c = byKey(current.payload.label);
+  $('r-title').textContent = 'Bản ghi: ' + c.vi;
+  $('r-sub').textContent = `${current.payload.position === 'pocket' ? 'Túi quần' : 'Hông'}, người ghi ${current.payload.person}, ${current.payload.device.model}, ${current.payload.device.os}`;
+  $('r-body').hidden = true; $('r-pred').hidden = true; $('resend').hidden = true; $('drop').hidden = true;
+  $('r-send').hidden = false; $('r-send-msg').textContent = 'Đang gửi và xử lý tín hiệu…';
+  try { current.saved = await post('/phone/api/recordings', current.payload); }
+  catch (e) {
+    if (!e.network) { cancelled(e.message); return; }
+    $('r-send-msg').textContent = e.message + ' Bản ghi vẫn còn trên điện thoại, đừng đóng trang.';
+    $('resend').hidden = false; $('drop').hidden = false;
+    return;
+  }
+  const s = current.saved;
+  $('r-send').hidden = true; $('r-body').hidden = false;
+  $('classify').hidden = EMBED; $('use').hidden = !EMBED; $('classify').disabled = false; $('classify').textContent = 'Phân loại';
+  $('again-hint').textContent = 'Ghi lại lúc này sẽ bỏ bản vừa rồi khỏi thống kê. Sau khi phân loại, bản ghi luôn được tính, kể cả khi đoán sai.';
+  $('r-wear').hidden = s.wear.ok && s.axes !== 'mismatch';
+  $('r-wear').innerHTML = s.wear.ok ? '<b>Máy này có thể dùng quy ước trục khác.</b> Con quay không khớp với gia tốc lúc bạn cất máy, nên kết quả có thể sai. Bản ghi vẫn được lưu kèm tín hiệu thô.' : `<b>Có thể để máy sai chiều.</b> ${esc(s.wear.message)} Nên ghi lại trước khi phân loại.`;
+  $('r-facts').innerHTML = [['Số mốc thô', s.stats.n_raw], ['Tần số thực', vi(s.stats.rate_hz) + ' <small>Hz</small>'], ['Sau xử lý', s.stats.n_processed + ' <small>mốc</small>'],
+    ['total_acc_x', vi(s.wear.total_acc_mean_g[0], 2) + ' <small>g</small>'], ['Gyro RMS', vi(s.wear.gyro_rms_rad_s, 2) + ' <small>rad/s</small>'], ['Hụt lâu nhất', Math.round(s.stats.max_gap_ms) + ' <small>ms</small>']]
+    .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  $('r-plots').innerHTML = plots(s.x9);
+  $('csv9').href = `/phone/api/recordings/${s.id}/processed.csv`;
+  $('csvraw').href = `/phone/api/recordings/${s.id}/raw.csv`;
+  $('r-title').focus({ preventScroll: true });
+}
+$('resend').addEventListener('click', send);
+$('drop').addEventListener('click', () => { current = null; show('s-setup'); });
+
+function plots(x9) {
+  const n = x9[0].length;
+  return [['Gia tốc cơ thể (g)', 0], ['Vận tốc góc (rad/s)', 3], ['Gia tốc tổng (g)', 6]].map(([name, k]) => {
+    const rows = x9.slice(k, k + 3);
+    let lo = Math.min(0, ...rows.flat()), hi = Math.max(0, ...rows.flat());
+    if (hi - lo < .2) { lo -= .1; hi += .1; }
+    const y = v => 4 + 92 * (hi - v) / (hi - lo);
+    return `<div class="plot"><h3>${name}<span>${'xyz'.split('').map((a, i) => `<span><i style="background:${CFG.colors[k + i]}"></i>${a}</span>`).join('')}</span></h3>
+      <div class="box"><em style="top:2px">${vi(hi)}</em><em style="bottom:2px">${vi(lo)}</em>
+      <svg viewBox="0 0 ${n - 1} 100" preserveAspectRatio="none" role="img" aria-label="${name}, từ ${vi(lo, 2)} đến ${vi(hi, 2)}"><line x1="0" x2="${n}" y1="${y(0)}" y2="${y(0)}"/>
+      ${rows.map((r, i) => `<polyline stroke="${CFG.colors[k + i]}" points="${r.map((v, t) => t + ',' + y(v).toFixed(1)).join(' ')}"/>`).join('')}</svg></div></div>`;
+  }).join('') + `<div class="xax"><span>0 giây</span><span>${vi((n - 1) / CFG.fs / 2)}</span><span>${vi((n - 1) / CFG.fs)}</span></div>`;
+}
+
+$('classify').addEventListener('click', async () => {
+  const b = $('classify');
+  b.disabled = true; b.textContent = 'Đang phân loại…';
+  try { current.pred = await post(`/phone/api/recordings/${current.saved.id}/classify`); }
+  catch (e) {
+    b.disabled = false; b.textContent = 'Phân loại lại';
+    $('r-pred').hidden = false; $('r-pred').innerHTML = `<p class="note bad">${esc(e.message)}</p>`;
+    return;
+  }
+  b.hidden = true;
+  const p = current.pred, c = CFG.classes[p.pred], truth = byKey(current.payload.label), ok = c === truth;
+  const order = p.probs.map((v, i) => i).sort((a, z) => p.probs[z] - p.probs[a]);
+  const odd = p.windows.filter(w => w.suspicious).length;
+  $('r-pred').innerHTML = `
+    <div class="pred" style="--c:${c.color}"><span>${ico(c, 38)}</span><div><small class="sub">Mô hình đoán</small><b>${c.vi}</b><small class="sub">Xác suất trung bình ${vi(p.probs[p.pred] * 100)}%</small></div></div>
+    <p class="note ${ok ? 'ok' : 'bad'}"><b>${ok ? 'Đúng' : 'Sai'}.</b> Hoạt động thật: ${truth.vi}.</p>
+    <ol class="rank">${order.map(i => `<li><span>${CFG.classes[i].vi}</span><div><i style="width:${Math.max(p.probs[i] * 100, .8)}%;background:${CFG.classes[i].color}"></i></div><b>${vi(p.probs[i] * 100)}%</b></li>`).join('')}</ol>
+    <h2>Từng cửa sổ 2,56 giây</h2>
+    <ol class="wins">${p.windows.map((w, i) => { const k = CFG.classes[w.pred], s = i * 64 / CFG.fs; return `<li><span>${vi(s)}–${vi(s + 2.56)} s</span><span><i class="dot" style="background:${k.color}"></i>${k.vi}${k === truth ? '' : ' (sai)'}</span><b>${vi(w.probs[w.pred] * 100, 0)}%</b></li>`; }).join('')}</ol>
+    ${odd ? `<p class="note warn">${odd}/${p.windows.length} cửa sổ đổi dự đoán khi làm mượt tín hiệu, nên kết quả ở đó kém chắc chắn.</p>` : ''}`;
+  $('r-pred').hidden = false;
+  $('again-hint').textContent = 'Bản vừa rồi được giữ trong thống kê.';
+  scrollTo({ top: 0 });
+});
+$('again').addEventListener('click', async () => {
+  if (current?.saved && !current.pred) {
+    try { await post(`/phone/api/recordings/${current.saved.id}/discard`, { reason: current.saved.wear.ok ? '' : 'Máy sai chiều, ghi lại trước khi xem kết quả' }); }
+    catch (e) { $('again-hint').textContent = 'Chưa bỏ được bản ghi: ' + e.message; return; }
+  }
+  current = null;
+  show('s-setup');
+});
+
+/* ---------- Khởi tạo ---------- */
+$('acts').innerHTML = CFG.classes.map(c => `<label class="act" style="--c:${c.color}"><input type="radio" name="act" value="${c.key}">${ico(c, 30)}<span>${c.vi}</span></label>`).join('');
+$('person').value = mem.get('person') || '';
+for (const id of ['person', 'model']) $(id).addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
+$('acts').addEventListener('change', () => { $('cancelled').hidden = true; posState(); });
+for (const i of document.querySelectorAll('[name=pos]')) { i.checked = i.value === (mem.get('pos') || 'pocket'); i.addEventListener('change', posState); }
+posState();
+if (EMBED) {
+  $('to-summary').hidden = true; $('close').hidden = false; $('csvs').hidden = true;
+  document.querySelector('.brand').removeAttribute('href');
+  $('close').addEventListener('click', () => tellApp({ type: 'close' }));
+  $('use').addEventListener('click', () => { tellApp({ type: 'use', id: current.saved.id }); current = null; show('s-setup'); });
+}
+const problem = envProblem();
+if (problem) { $('env').textContent = problem; $('env').hidden = false; $('start').disabled = true; }
+</script>
+</body>
+</html>

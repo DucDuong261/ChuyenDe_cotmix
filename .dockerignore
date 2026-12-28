@@ -7,3 +7,6 @@
 !requirements-app.txt
 !CoTMix/samples/
 !integrity.json
+!phone/*.py
+!web/phone.html
+!web/phone_summary.html

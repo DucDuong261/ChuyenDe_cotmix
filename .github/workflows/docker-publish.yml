@@ -35,7 +35,7 @@ jobs:
           pip install -r requirements-app.txt pytest
 
       - name: Kiểm tra cú pháp
-        run: python -m compileall -q app.py tests
+        run: python -m compileall -q app.py phone tests
 
       - name: Chạy smoke test
         run: pytest -q tests/ -m "not docker"
