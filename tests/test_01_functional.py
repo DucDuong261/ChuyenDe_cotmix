@@ -70,12 +70,18 @@ def test_f03_ui_flow(live_url):
         page.get_by_role("button", name="Dùng dữ liệu mẫu").first.wait_for(timeout=30000)
         page.get_by_role("button", name="Dùng dữ liệu mẫu").first.click()
         page.wait_for_selector("text=Đã nạp mẫu UCI-HAR", timeout=15000)
+        wave, wait = page.locator("#pp-wave-view .pp-wave"), page.locator("#pp-wave-wait")
+        assert wait.is_visible() and not wave.is_visible()            # nạp xong chưa hiện sóng
         page.get_by_role("button", name="Phân loại tư thế").first.click()
         page.wait_for_selector(".pp-result-name", timeout=20000)
         name = page.locator(".pp-result-name").first.inner_text()
         assert name in {"Đi bộ", "Đi lên cầu thang", "Đi xuống cầu thang", "Ngồi", "Đứng", "Nằm"}
         conf = page.locator(".pp-result-conf b").first.inner_text()
         assert conf.endswith("%")
+        assert wave.is_visible() and not wait.is_visible()            # phân loại xong mới hiện
+        page.get_by_role("button", name="Dùng dữ liệu mẫu").first.click()
+        page.wait_for_selector(".pp-result.empty", timeout=15000)
+        assert wait.is_visible() and not wave.is_visible()            # nạp mẫu khác thì ẩn lại
         page.get_by_role("button", name="Lịch sử").first.click()
         page.wait_for_selector("text=Tổng lượt phân loại", timeout=10000)
         assert page.locator("table.pp-table tbody tr").count() == 1

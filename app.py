@@ -419,8 +419,17 @@ def _nice_ticks(lo, hi, n=5):
     return [round(float(start + k * step), 6) for k in range(count + 1)]
 
 
+def wave_wait_html():
+    """Hiện thay cho dạng sóng tới khi có kết quả phân loại (ẩn hiện bằng CSS, xem #pp-wave-wait)."""
+    return head_html("Xem dạng sóng", n=3) + f"""
+    <div class="pp-empty">{icon(ICON_PULSE, 34, 1.6)}
+      <b>Dạng sóng sẽ hiện sau khi phân loại</b>
+      <span>Nạp dữ liệu rồi nhấn <em>Phân loại tư thế</em> để xem kết quả cùng tín hiệu cảm biến.</span>
+    </div>"""
+
+
 def waveform_html(cur, channels):
-    head = head_html("Xem dạng sóng", "Rê chuột, chạm hoặc dùng phím mũi tên để đọc giá trị tại từng mốc.", 2)
+    head = head_html("Xem dạng sóng", "Rê chuột, chạm hoặc dùng phím mũi tên để đọc giá trị tại từng mốc.", 3)
     if cur is None:
         return head + f"""
         <div class="pp-empty tall">{icon(ICON_PULSE, 34, 1.6)}
@@ -491,7 +500,6 @@ def metrics_html(cur):
     return f"""
     <div class="pp-metrics">
       <span><b>{n}</b> mốc ({n / SAMPLING_HZ:.2f} giây)</span>{windows}<span><b>9</b> kênh đưa vào mô hình</span>
-      <span class="ok">{icon(ICON_CHECK, 16, 2.6)}Sẵn sàng phân loại</span>
     </div>
     """
 
@@ -1206,7 +1214,9 @@ button.pp-nav.active { background: var(--pp-primary-soft) !important; color: var
 #pp-channels label::after { content: ""; width: 14px; height: 4px; border-radius: 2px; background: var(--k); }
 /*CHANNEL_DOTS*/
 
-/* ---------- Bước 2: dạng sóng ---------- */
+/* ---------- Bước 3: dạng sóng, chỉ hiện khi đã có kết quả phân loại ---------- */
+#pp-main:not(:has(.pp-result:not(.empty))) :is(#pp-wave-view, #pp-wave-card > :has(#pp-channels), #pp-channels, #pp-wave-facts), #pp-main:has(.pp-result:not(.empty)) #pp-wave-wait { display: none !important; }
+#pp-wave-wait .pp-empty { margin-top: 14px; }
 .pp-legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 14px 0 12px; font-size: 14px; color: var(--pp-text-2) !important; }
 .pp-legend span { display: inline-flex; align-items: center; gap: 8px; }
 .pp-legend i { width: 18px; height: 4px; border-radius: 2px; }
@@ -1228,8 +1238,6 @@ button.pp-nav.active { background: var(--pp-primary-soft) !important; color: var
 .pp-time { font-variant-numeric: tabular-nums; }
 .pp-metrics { display: flex; flex-wrap: wrap; gap: 6px 24px; padding-top: 16px; border-top: 1px solid var(--pp-border); font-size: 14px; color: var(--pp-text-2) !important; }
 .pp-metrics b { color: var(--pp-text) !important; font-weight: 600; }
-.pp-metrics .ok { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--pp-text) !important; font-weight: 600; }
-.pp-metrics .ok .ico { color: var(--pp-success) !important; }
 
 /* ---------- Tiến trình 6 bước ---------- */
 .pp-steps { display: flex; }
@@ -1241,7 +1249,7 @@ button.pp-nav.active { background: var(--pp-primary-soft) !important; color: var
 .pp-steps li.active .n { border-color: var(--pp-primary); }
 .pp-steps li:is(.done, .active) .t { color: var(--pp-text) !important; font-weight: 500; }
 
-/* ---------- Bước 3: kết quả ---------- */
+/* ---------- Bước 2: kết quả ---------- */
 #pp-result-card { scroll-margin-top: 92px; }
 .pp-result { position: relative; padding: 26px 24px 22px; border-radius: var(--pp-radius); background: color-mix(in srgb, var(--c) 9%, white); animation: pp-in .28s ease-out; }
 .pp-result.empty { padding: 0; background: none; animation: none; }
@@ -1327,6 +1335,10 @@ body[data-pp-busy] #pp-classify { pointer-events: none; opacity: .6; }
   #pp-hero > * { min-width: 0 !important; }
   #pp-main { flex-direction: column !important; }
   #pp-main > * { width: 100% !important; min-width: 0 !important; }
+  /* Một cột: nạp dữ liệu, phân loại, rồi mới tới dạng sóng */
+  #pp-main > .pp-col { display: contents !important; }
+  #pp-main .pp-card { width: 100% !important; }
+  #pp-wave-card { order: 3; }
 }
 @media (max-width: 860px) {
   #pp-topbar { display: grid !important; grid-template-columns: repeat(4, auto) 1fr; row-gap: 6px !important; padding-block: 10px 8px !important; }
@@ -1353,7 +1365,6 @@ body[data-pp-busy] #pp-classify { pointer-events: none; opacity: .6; }
   .pp-totals { gap: 12px 32px; }
   .pp-chart { grid-template-columns: 40px 1fr; }
   .pp-rank li { grid-template-columns: 10px 142px 1fr 48px; gap: 8px; }
-  .pp-metrics .ok { margin-left: 0; }
   .pp-tile { width: 68px; height: 68px; }
   .pp-toolbar button { flex: 1 1 auto !important; }
 }
@@ -1569,13 +1580,13 @@ with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biế
             with gr.Column(scale=1, min_width=300):
                 gr.HTML(
                     '<div class="pp-hero"><h1>Nhận diện hoạt động từ tín hiệu cảm biến</h1>'
-                    "<p>Nạp một cửa sổ tín hiệu, xem dạng sóng rồi để mô hình CoTMix phân loại vào một trong sáu hoạt động.</p></div>"
+                    "<p>Nạp một cửa sổ tín hiệu rồi bấm phân loại để biết đây là hoạt động nào trong sáu hoạt động, kèm dạng sóng để đối chiếu.</p></div>"
                 )
             with gr.Column(scale=1, min_width=300):
                 pipeline = gr.HTML(pipeline_html(1 if INITIAL is not None else 0))
 
         with gr.Row(elem_id="pp-main", equal_height=False):
-            # Cột trái: nạp dữ liệu, xem sóng
+            # Cột trái: nạp dữ liệu, xem sóng (sau khi phân loại)
             with gr.Column(scale=8, min_width=480, elem_classes=["pp-col"]):
                 with gr.Column(elem_classes=["pp-card"], elem_id="pp-input-card"):
                     gr.HTML(head_html("Nạp dữ liệu", n=1))
@@ -1621,8 +1632,9 @@ with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biế
                             file_card = gr.HTML(file_card_html(INITIAL))
                         btn_clear = gr.Button("Xóa dữ liệu", elem_classes=["pp-btn", "pp-btn-quiet"], scale=0, min_width=0)
 
-                with gr.Column(elem_classes=["pp-card"]):
-                    wave_html = gr.HTML(waveform_html(INITIAL, DEFAULT_CHANNELS))
+                with gr.Column(elem_classes=["pp-card"], elem_id="pp-wave-card"):
+                    gr.HTML(wave_wait_html(), elem_id="pp-wave-wait")
+                    wave_html = gr.HTML(waveform_html(INITIAL, DEFAULT_CHANNELS), elem_id="pp-wave-view")
                     channel_pick = gr.CheckboxGroup(
                         CHANNEL_CHOICES,
                         value=DEFAULT_CHANNELS,
@@ -1630,12 +1642,12 @@ with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biế
                         elem_id="pp-channels",
                         elem_classes=["pp-chips"],
                     )
-                    metrics = gr.HTML(metrics_html(INITIAL))
+                    metrics = gr.HTML(metrics_html(INITIAL), elem_id="pp-wave-facts")
 
             # Cột phải: phân loại, đọc kết quả
             with gr.Column(scale=5, min_width=360, elem_classes=["pp-col"]):
                 with gr.Column(elem_classes=["pp-card"], elem_id="pp-result-card"):
-                    gr.HTML(head_html("Phân loại và đọc kết quả", n=3))
+                    gr.HTML(head_html("Phân loại và đọc kết quả", n=2))
                     btn_classify = gr.Button("Phân loại tư thế", elem_classes=["pp-btn", "pp-btn-primary"], elem_id="pp-classify")
                     gr.HTML('<div class="pp-busy" role="status">Đang phân loại tín hiệu…</div>', elem_id="pp-busy-classify")
                     result = gr.HTML(result_html(None), elem_id="pp-result")
