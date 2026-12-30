@@ -39,7 +39,8 @@ SEQ_LEN = 128
 SAMPLING_HZ = 50
 
 # Giới hạn tải tệp: tệp quá nặng hoặc đọc quá lâu sẽ bị từ chối
-MAX_FILE_MB = 10
+# Vercel chỉ nhận body tối đa 4,5 MB nên ở đó đặt MAX_FILE_MB=4
+MAX_FILE_MB = int(os.environ.get("MAX_FILE_MB", 10))
 PARSE_TIMEOUT_S = 10
 # Chặn cứng ở tầng Gradio để không nhận tệp khổng lồ; ngưỡng 10 MB được kiểm tra trong on_upload
 HARD_UPLOAD_LIMIT = "50mb"

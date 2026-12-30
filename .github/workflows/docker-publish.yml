@@ -131,18 +131,24 @@ jobs:
             echo "Digest: \`${{ steps.push.outputs.digest }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # ---------------- Deploy (tuỳ chọn): kích hoạt Render Deploy Hook ----------------
+  # ---------------- Deploy (tuỳ chọn): đưa bản mới lên Vercel ----------------
+  # Bật bằng 3 secret: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID (hai ID nằm trong .vercel/project.json)
   deploy:
     needs: docker
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - name: Gọi Render deploy hook
-        if: env.RENDER_DEPLOY_HOOK_URL != ''
-        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null && echo "Đã kích hoạt deploy trên Render"
+      - uses: actions/checkout@v7
+        if: env.VERCEL_TOKEN != ''
+
+      - name: Deploy lên Vercel
+        if: env.VERCEL_TOKEN != ''
+        run: npx --yes vercel@69 deploy --prod --yes --token "$VERCEL_TOKEN"
 
       - name: Bỏ qua (chưa cấu hình secret)
-        if: env.RENDER_DEPLOY_HOOK_URL == ''
-        run: echo "Chưa có secret RENDER_DEPLOY_HOOK_URL, bỏ qua bước deploy."
+        if: env.VERCEL_TOKEN == ''
+        run: echo "Chưa có secret VERCEL_TOKEN, bỏ qua bước deploy."

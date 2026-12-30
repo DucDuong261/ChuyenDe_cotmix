@@ -211,3 +211,13 @@ Cửa sổ lệnh in mã QR, địa chỉ HTTPS và mật khẩu. Đặt sẵn m
 - Tạo lại: `python tools/mo_phong_uci_har.py --force`
 - Chạy qua mô hình: `python tools/danh_gia_mo_phong.py`
 - Kết quả: `evidence/mo_phong_100/BAO_CAO.md`
+
+## Triển khai trên Vercel
+
+Ứng dụng chạy trên Vercel dưới dạng container, dựng từ chính `Dockerfile` của kho (Container Runtime của Vercel đang ở giai đoạn Beta).
+
+- `vercel.json` chọn chế độ container và vùng Singapore. `.vercelignore` chỉ cho tải lên các tệp mà `Dockerfile` cần.
+- Biến môi trường của project: `PORT=7860` (cổng ứng dụng lắng nghe) và `MAX_FILE_MB=4` (Vercel chỉ nhận body tối đa 4,5 MB).
+- Triển khai thủ công: `npx vercel@69 deploy --prod`
+- Triển khai tự động khi đẩy lên `main`: thêm secret `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` vào GitHub.
+- Container dừng sau 5 phút không có truy cập và không giữ tệp. Vì vậy ghi bằng điện thoại vẫn nên chạy trên máy tính bằng `python app.py --phone`.
