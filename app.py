@@ -1506,8 +1506,8 @@ HEAD = """
 <style>
 #pp-recorder { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; border: 0; background: #F4F7FC; }
 #pp-notice, #pp-notice * { overflow: visible; }
-#pp-notice { position: fixed; top: 16px; right: 16px; left: 16px; z-index: 900; height: 0; min-height: 0; padding: 0; pointer-events: none; }
-.pp-notice { width: fit-content; max-width: min(420px, 100%); margin-left: auto; padding: 14px 18px; background: #FDECEC; color: #0F2747;
+#pp-notice { position: fixed; top: 16px; right: 16px; left: auto; width: min(420px, calc(100vw - 32px)); z-index: 900; height: 0; min-height: 0; padding: 0; pointer-events: none; }
+.pp-notice { box-sizing: border-box; width: fit-content; max-width: 100%; margin-left: auto; padding: 14px 18px; background: #FDECEC; color: #0F2747;
   border: 1px solid #F3B4B4; border-radius: 10px; box-shadow: 0 4px 16px rgba(15,39,71,.12); font: 500 15px/1.5 "Be Vietnam Pro", system-ui, sans-serif;
   animation: pp-notice 8s forwards; }
 @keyframes pp-notice { 0%, 92% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
