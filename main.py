@@ -30,7 +30,7 @@ parser.add_argument('--da_method',              default='CoTMix',      type=str,
 parser.add_argument('--dataset',                default='HAR',        type=str, help='Dataset of choice: WISDM, EEG, HAR, HHAR')
 
 # ========= Select the BACKBONE ==============
-parser.add_argument('--backbone',               default='DINOv3ViTS16', type=str,
+parser.add_argument('--backbone',               default='CNN', type=str,
                     choices=['CNN', 'DINOv3ViTS16'], help='Feature encoder / backbone')
 parser.add_argument('--dinov3_model_name', default='facebook/dinov3-vits16-pretrain-lvd1689m', type=str,
                     help='Hugging Face model ID for DINOv3 ViT-S/16')

@@ -1,0 +1,19 @@
+# Chỉ tải lên những gì Dockerfile COPY. Thư mục CoTMix nặng ~800 MB và
+# phone_recordings/ là dữ liệu của người thật nên không bao giờ được đưa lên.
+/*
+!Dockerfile
+!.dockerignore
+!vercel.json
+!app.py
+!cotmix_uci_har.pt
+!integrity.json
+!requirements-app.txt
+!phone
+phone/__pycache__
+!web
+/web/*
+!/web/phone.html
+!/web/phone_summary.html
+!CoTMix
+/CoTMix/*
+!/CoTMix/samples

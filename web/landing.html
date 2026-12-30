@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhonePose · Nhận diện hoạt động từ cảm biến điện thoại</title>
+<meta name="description" content="PhonePose nhận diện sáu hoạt động từ 2,56 giây tín hiệu cảm biến điện thoại, dùng mô hình CoTMix huấn luyện trên UCI-HAR.">
+
+<!-- ĐỊA CHỈ ỨNG DỤNG: chỉ cần sửa một dòng dưới đây khi đổi máy chủ.
+     Mặc định là cùng máy với trang này, cổng 7860: mở trên máy tính thì là localhost,
+     mở trên điện thoại qua Wi-Fi thì là địa chỉ mạng của máy tính. -->
+<script>window.PHONEPOSE_APP_URL = "http://" + (location.hostname || "localhost") + ":7860";</script>
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none'%3E%3Cpath d='M4 13V7a3 3 0 0 1 3-3h6M27 4h6a3 3 0 0 1 3 3v6M4 27v6a3 3 0 0 0 3 3h6M27 36h6a3 3 0 0 0 3-3v-6' stroke='%231D6FE8' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M9 21h5l3-8 5 15 3-7h6' stroke='%2312B886' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F4F7FC; --surface: #FFFFFF; --surface-2: #F6F9FE; --border: #E3EAF5;
+  --text: #0F2747; --text-2: #4A5F7E; --muted: #5F7290;
+  --primary: #1D6FE8; --primary-hover: #155CC7; --primary-soft: #E8F1FE;
+  --success: #0E9F6E; --teal: #12B886;
+  --radius: 16px; --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(15, 39, 71, .04), 0 4px 16px rgba(15, 39, 71, .05);
+  --win: clamp(270px, 30vw, 440px);
+  --lane: 28px;
+  --gutter: clamp(20px, 4vw, 40px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 92px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.65 "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+svg { display: block; }
+a { color: var(--primary-hover); text-underline-offset: 3px; }
+code { font: 500 .9em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: min(1200px, 100% - 2 * var(--gutter)); margin-inline: auto; }
+.skip { position: absolute; left: 16px; top: -60px; z-index: 20; background: var(--surface); padding: 10px 16px; border-radius: var(--radius-sm); }
+.skip:focus { top: 12px; }
+.ico { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Nút */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: var(--radius-sm); border: 1px solid transparent; font: 600 16px/1.2 inherit; font-family: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-ghost { background: var(--surface); color: var(--text); border-color: #C9D7EC; }
+.btn-ghost:hover { border-color: var(--primary); color: var(--primary-hover); }
+
+/* Điều hướng */
+.nav { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.nav .wrap { display: flex; align-items: center; gap: 8px; min-height: 72px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 21px; font-weight: 800; letter-spacing: -.4px; color: var(--text); text-decoration: none; }
+.brand span span { color: var(--primary); }
+.nav-links { display: flex; gap: 4px; margin-right: 12px; }
+.nav-links a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius-sm); color: var(--text-2); font-size: 15px; font-weight: 500; text-decoration: none; }
+.nav-links a:hover { color: var(--primary-hover); background: var(--primary-soft); }
+.nav .btn { min-height: 44px; font-size: 15px; padding: 0 18px; }
+.menu-btn { display: none; width: 44px; height: 44px; place-items: center; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; }
+
+/* Mở đầu */
+.hero { padding-top: clamp(40px, 6vw, 72px); }
+.hero-top { display: grid; grid-template-columns: 7fr 5fr; gap: 32px clamp(32px, 6vw, 88px); align-items: end; }
+h1 { font-size: clamp(34px, 4.7vw, 62px); font-weight: 800; line-height: 1.16; letter-spacing: -.028em; text-wrap: balance; }
+.hero-top p { font-size: 18px; color: var(--text-2); max-width: 46ch; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+
+/* Dải tín hiệu */
+.strip { position: relative; margin-top: clamp(36px, 4vw, 56px); padding: 20px 0; height: calc(9 * var(--lane) + 40px); background: var(--surface); border-block: 1px solid var(--border); overflow: hidden; }
+.track { position: absolute; top: 20px; left: calc(50% - var(--win) / 2); display: flex; will-change: transform; transform: translateX(calc(var(--i, 6) * var(--win) * -1)); transition: transform 1.5s cubic-bezier(.45, 0, .15, 1); }
+.track svg { width: var(--win); height: calc(9 * var(--lane)); flex: none; border-left: 1px solid var(--border); overflow: visible; }
+.track polyline, .mini polyline, .cut polyline { fill: none; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.veil { position: absolute; inset-block: 0; width: calc(50% - var(--win) / 2); background: rgba(255, 255, 255, .7); }
+.veil.l { left: 0; } .veil.r { right: 0; }
+.frame { position: absolute; left: calc(50% - var(--win) / 2 - 6px); top: 10px; width: calc(var(--win) + 12px); height: calc(9 * var(--lane) + 20px); color: var(--primary); }
+/* Bốn góc khung ngắm, lấy từ logo */
+.corners::before, .corners::after, .corners > i::before, .corners > i::after { content: ""; position: absolute; width: 26px; height: 26px; border: 3px solid currentColor; pointer-events: none; }
+.corners::before { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 9px; }
+.corners::after { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 9px; }
+.corners > i::before { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 9px; }
+.corners > i::after { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 9px; }
+.lanes { position: absolute; top: 20px; left: max(var(--gutter), calc(50% - 600px)); font-size: 12px; font-weight: 500; color: var(--text-2); }
+.lanes li { display: flex; align-items: center; gap: 8px; height: var(--lane); }
+.lanes li span { background: rgba(255, 255, 255, .92); padding: 0 6px; border-radius: 4px; line-height: 1.5; }
+.lanes i { width: 14px; height: 3px; border-radius: 2px; }
+
+.under { display: grid; grid-template-columns: 1fr minmax(var(--win), auto) 1fr; gap: 24px; align-items: start; padding-block: 20px clamp(56px, 7vw, 88px); }
+.under-note { font-size: 14px; line-height: 1.6; color: var(--muted); max-width: 36ch; }
+.readout { display: flex; align-items: center; gap: 14px; width: var(--win); }
+.tile { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, white); }
+.readout b { display: block; font-size: 20px; font-weight: 700; line-height: 1.35; }
+.readout small { display: block; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ctrl { display: flex; gap: 8px; justify-content: flex-end; }
+.ctrl button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #C9D7EC; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, color .16s ease; }
+.ctrl button:hover { border-color: var(--primary); color: var(--primary-hover); }
+
+/* Khung chung của các mục */
+section { padding-block: clamp(64px, 8vw, 104px); }
+.band { background: var(--surface); border-block: 1px solid var(--border); }
+h2 { font-size: clamp(27px, 3vw, 38px); font-weight: 700; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance; }
+.lead { margin-top: 14px; color: var(--text-2); max-width: 68ch; }
+h3 { font-size: 18px; font-weight: 700; line-height: 1.4; }
+
+/* Sáu hoạt động */
+.axis-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 18px; font-size: 14px; color: var(--text-2); }
+.axis-key span { display: inline-flex; align-items: center; gap: 8px; }
+.axis-key i { width: 18px; height: 3px; border-radius: 2px; }
+.acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 28px; }
+.act { padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.act-head { display: flex; align-items: center; gap: 14px; }
+.act p { margin-top: 14px; font-size: 15px; line-height: 1.6; color: var(--text-2); }
+.mini { margin-top: 16px; padding: 8px 0; background: var(--surface-2); border-radius: var(--radius-sm); box-shadow: inset 0 -3px 0 var(--c); overflow: hidden; }
+.mini svg { width: 100%; height: 104px; }
+.mini line { stroke: #D3DEEE; stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+/* Sáu bước */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 36px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--border); gap: 1px; }
+.steps > li { display: flex; flex-direction: column; padding: 22px; background: var(--surface); min-width: 0; }
+.steps h3 span { color: var(--primary); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.steps p { margin-top: 6px; font-size: 15px; line-height: 1.6; color: var(--text-2); }
+.viz { display: grid; align-content: center; min-height: 176px; margin-top: auto; padding-top: 18px; }
+.viz table { width: 100%; border-collapse: collapse; font: 500 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.viz th, .viz td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--border); color: var(--text-2); font-weight: 500; }
+.viz th { color: var(--text); }
+.checks li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.checks li:last-child { border-bottom: 0; }
+.checks .ico { color: var(--success); }
+.checks b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cut { position: relative; padding: 10px; color: var(--primary); }
+.cut svg { width: 100%; height: 138px; }
+.cells { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
+.cells i { aspect-ratio: 1.7; border-radius: 2px; background: color-mix(in srgb, var(--primary) var(--v), var(--primary-soft)); }
+.bars li { display: grid; grid-template-columns: 132px 1fr 52px; gap: 10px; align-items: center; font-size: 13px; line-height: 1.9; }
+.bars i { display: block; height: 8px; border-radius: 4px; background: #EAF0F9; overflow: hidden; }
+.bars i::before { content: ""; display: block; height: 100%; width: var(--w); min-width: 2px; border-radius: 4px; background: var(--c); }
+.bars b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.verdict { display: flex; align-items: center; gap: 16px; padding: 22px 18px; border-radius: var(--radius); background: var(--surface-2); }
+.verdict strong { display: block; font-size: 21px; line-height: 1.3; }
+.verdict div span { font-size: 15px; color: var(--text-2); }
+
+/* Tính năng */
+.shot { position: relative; margin-top: 40px; padding: 14px; color: var(--primary); }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 12px; }
+.feats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 32px; margin-top: 40px; }
+.feats > div { grid-column: span 2; padding-top: 16px; border-top: 2px solid var(--border); }
+.feats > div:nth-child(-n + 2) { grid-column: span 3; }
+.feats dt { font-size: 18px; font-weight: 700; line-height: 1.4; }
+.feats dd { margin-top: 6px; font-size: 15px; color: var(--text-2); max-width: 56ch; }
+
+/* Mô hình và dữ liệu */
+.about { display: grid; grid-template-columns: 1fr 1fr; gap: 32px clamp(32px, 6vw, 80px); margin-top: 32px; }
+.about p { margin-top: 10px; color: var(--text-2); max-width: 62ch; }
+.facts { width: 100%; margin-top: 48px; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--border), var(--shadow); overflow: hidden; font-size: 15px; }
+.facts caption { padding-bottom: 14px; text-align: left; font-size: 18px; font-weight: 700; }
+.facts th, .facts td { padding: 14px 20px; text-align: left; vertical-align: top; border-top: 1px solid var(--border); }
+.facts thead th { border-top: 0; background: var(--surface-2); font-size: 14px; font-weight: 600; color: var(--text-2); }
+.facts tbody th { font-weight: 500; color: var(--text-2); }
+.facts td:nth-child(2) { font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts td:nth-child(3) { color: var(--text-2); overflow-wrap: anywhere; }
+.fine { margin-top: 14px; font-size: 14px; color: var(--muted); max-width: 80ch; }
+
+/* Kêu gọi */
+.cta { padding-top: 0; }
+.cta-box { position: relative; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 28px; padding: clamp(36px, 5vw, 60px) clamp(28px, 5vw, 64px); border-radius: var(--radius); background: var(--primary); color: #fff; }
+.cta-box .corners { position: absolute; inset: 14px; color: rgba(255, 255, 255, .55); pointer-events: none; }
+.cta-box p { margin-top: 10px; max-width: 54ch; }
+.cta-box code { padding: 2px 7px; border-radius: 6px; background: #fff; color: var(--text); }
+.cta-box .btn { background: #fff; color: var(--primary-hover); }
+.cta-box .btn:hover { background: var(--primary-soft); }
+.cta-box :focus-visible { outline-color: #fff; }
+footer { border-top: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--text-2); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding-block: 24px; }
+footer .brand { font-size: 18px; }
+footer a:not(.brand) { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 1000px) {
+  .hero-top { grid-template-columns: 1fr; }
+  .hero-top p { max-width: 60ch; }
+  .lanes { display: none; }
+  .acts, .steps { grid-template-columns: 1fr 1fr; }
+  .under { grid-template-columns: auto 1fr; }
+  .readout { width: auto; }
+  .under-note { grid-row: 2; grid-column: 1 / -1; max-width: 70ch; }
+}
+@media (max-width: 860px) {
+  .menu-btn { display: grid; }
+  .nav-links { display: none; position: absolute; left: 0; right: 0; top: 100%; flex-direction: column; margin: 0; padding: 8px var(--gutter) 14px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .nav-links.open { display: flex; }
+  .nav-links a { min-height: 48px; padding: 0 8px; font-size: 16px; }
+}
+@media (max-width: 640px) {
+  :root { --lane: 24px; }
+  .hero-cta .btn { flex: 1 1 100%; }
+  .acts, .steps, .about, .feats { grid-template-columns: 1fr; }
+  .feats { gap: 24px; }
+  .feats > div, .feats > div:nth-child(-n + 2) { grid-column: auto; }
+  .under { grid-template-columns: 1fr; gap: 16px; }
+  .under-note { grid-row: auto; }
+  .readout { width: auto; }
+  .ctrl { justify-content: flex-start; }
+  .viz { min-height: 0; }
+  .shot { padding: 8px; }
+  .cta-box .btn { width: 100%; }
+  .cta-box .corners { inset: 9px; }
+  .cta-box .corners::before, .cta-box .corners::after, .cta-box .corners > i::before, .cta-box .corners > i::after { width: 16px; height: 16px; }
+  /* Bảng nguồn số liệu thành từng khối để không phải cuộn ngang */
+  .facts thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .facts tr { display: block; padding: 14px 18px; border-top: 1px solid var(--border); }
+  .facts tbody th, .facts td { display: block; padding: 0; border: 0; }
+  .facts td:nth-child(3) { font-size: 14px; }
+}
+@media (max-width: 370px) {
+  :root { --gutter: 16px; }
+  .nav .brand { gap: 7px; font-size: 18px; }
+  .nav .brand svg { width: 32px; height: 32px; }
+  .nav .btn { padding: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#noi-dung">Bỏ qua điều hướng</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="PhonePose, về đầu trang">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path d="M4 13V7a3 3 0 0 1 3-3h6M27 4h6a3 3 0 0 1 3 3v6M4 27v6a3 3 0 0 0 3 3h6M27 36h6a3 3 0 0 0 3-3v-6" stroke="#1D6FE8" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="16.5" cy="11.5" r="2.8" stroke="#1D6FE8" stroke-width="2.2"/>
+        <path d="M11 21l4-4.5 4.5 3 4-3.5M16 17.5L14.5 25l-3 6M16.5 23.5l4 3 1.5 5" stroke="#1D6FE8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M23 22h2.5l1.5-3.5 2 6 1.8-3.5H33" stroke="#12B886" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Phone<span>Pose</span></span>
+    </a>
+    <nav class="nav-links" id="menu" aria-label="Điều hướng chính">
+      <a href="#hoat-dong">Hoạt động</a>
+      <a href="#cach-hoat-dong">Cách hoạt động</a>
+      <a href="#tinh-nang">Tính năng</a>
+      <a href="#mo-hinh">Mô hình và dữ liệu</a>
+    </nav>
+    <a class="btn btn-primary" data-app>Dùng thử</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Mở danh mục">
+      <svg class="ico" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="noi-dung">
+  <div class="hero" id="top">
+    <div class="wrap hero-top">
+      <h1>Nhận ra hoạt&nbsp;động từ 2,56&nbsp;giây tín&nbsp;hiệu điện&nbsp;thoại</h1>
+      <div>
+        <p>PhonePose đọc 9 kênh gia tốc kế và con quay hồi chuyển, rồi cho biết người mang điện thoại đang đi bộ, lên hay xuống cầu thang, ngồi, đứng hay nằm.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" data-app>Dùng thử ngay</a>
+          <a class="btn btn-ghost" href="#cach-hoat-dong">Xem cách hoạt động</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="strip" role="img" aria-label="Dải tín hiệu 9 kênh của sáu hoạt động chạy qua một khung ngắm dài 2,56 giây">
+      <div class="track" id="track"></div>
+      <div class="veil l"></div><div class="veil r"></div>
+      <ul class="lanes" id="lanes"></ul>
+      <div class="frame corners"><i></i></div>
+    </div>
+    <div class="wrap under">
+      <p class="under-note">Tín hiệu thật của người tham gia số 24 trong UCI-HAR, kèm kết quả mô hình trả về cho từng cửa sổ.</p>
+      <div class="readout" id="readout"></div>
+      <div class="ctrl">
+        <button type="button" id="prev" aria-label="Hoạt động trước"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" id="play" aria-label="Tạm dừng chuyển động"></button>
+        <button type="button" id="next" aria-label="Hoạt động kế tiếp"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <section class="band" id="hoat-dong">
+    <div class="wrap">
+      <h2>Sáu hoạt động PhonePose nhận diện</h2>
+      <p class="lead">Mỗi thẻ vẽ gia tốc tổng trong 2,56 giây của cùng một người. Khi di chuyển, tín hiệu dao động theo bước chân. Khi ngồi, đứng hoặc nằm, tín hiệu gần như phẳng và khác nhau ở cách trọng lực phân bố trên ba trục.</p>
+      <div class="axis-key"><span><i style="background:#0EA5E9"></i>Trục X</span><span><i style="background:#22C55E"></i>Trục Y</span><span><i style="background:#64748B"></i>Trục Z</span><span>Thang đo chung từ −0,75 đến 2 g</span></div>
+      <ul class="acts" id="acts"></ul>
+    </div>
+  </section>
+
+  <section id="cach-hoat-dong">
+    <div class="wrap">
+      <h2>Cách hoạt động</h2>
+      <p class="lead">Theo một cửa sổ tín hiệu đi xuống cầu thang qua đủ sáu bước. Các giá trị bên dưới là dữ liệu và đầu ra thật của mô hình trong ứng dụng.</p>
+      <ol class="steps">
+        <li><h3><span>1</span>Đầu vào</h3><p>Tệp có 9 cột, mỗi hàng là một mốc thời gian. Dưới đây là vài hàng đầu của ba cột.</p><div class="viz" id="v1"></div></li>
+        <li><h3><span>2</span>Tiền xử lý</h3><p>Sắp các kênh đúng thứ tự và loại tín hiệu không giống dữ liệu cảm biến thật.</p><div class="viz" id="v2"></div></li>
+        <li><h3><span>3</span>Cắt cửa sổ</h3><p>Giữ 128 mốc đầu tiên, tương đương 2,56 giây ở 50 Hz, thành ma trận 9 × 128.</p><div class="viz" id="v3"></div></li>
+        <li><h3><span>4</span>Mã hóa</h3><p>Mạng tích chập một chiều (CNN 1D) rút cửa sổ còn 128 đặc trưng. Ô càng đậm, giá trị càng lớn.</p><div class="viz" id="v4"></div></li>
+        <li><h3><span>5</span>Suy luận</h3><p>Lớp phân loại chuyển 128 đặc trưng thành xác suất của sáu hoạt động.</p><div class="viz" id="v5"></div></li>
+        <li><h3><span>6</span>Kết quả</h3><p>Hoạt động có xác suất cao nhất được chọn, kèm độ tin cậy để bạn tự đánh giá.</p><div class="viz" id="v6"></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" id="tinh-nang">
+    <div class="wrap">
+      <h2>Từ tệp tín hiệu đến kết quả trên một màn hình</h2>
+      <figure class="shot corners"><i></i><picture><source media="(max-width: 640px)" srcset="phonepose-app-mobile.webp" width="686" height="1830"><img src="phonepose-app.webp" width="2000" height="1250" loading="lazy" alt="Màn hình Phân tích tín hiệu của PhonePose: nạp dữ liệu và dạng sóng ở bên trái, kết quả dự đoán cùng xếp hạng sáu hoạt động ở bên phải"></picture></figure>
+      <dl class="feats">
+        <div><dt>Nạp tệp CSV, TXT, JSON hoặc NPY</dt><dd>Tối đa 10 MB. Tệp thiếu kênh, sai đơn vị hoặc có giá trị rỗng sẽ được báo rõ lý do.</dd></div>
+        <div><dt>Dữ liệu mẫu có sẵn</dt><dd>24 cửa sổ thật từ UCI-HAR, mỗi hoạt động 4 cửa sổ, để thử ngay khi chưa có tệp riêng.</dd></div>
+        <div><dt>Biểu đồ dạng sóng</dt><dd>Bật hoặc tắt từng kênh trong 9 kênh và xem giá trị tại từng mốc.</dd></div>
+        <div><dt>Xếp hạng kết quả</dt><dd>Xác suất của cả sáu hoạt động, xếp từ cao xuống thấp.</dd></div>
+        <div><dt>Lịch sử và xuất CSV</dt><dd>So sánh các lượt phân loại trong phiên rồi tải về thành tệp CSV.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="mo-hinh">
+    <div class="wrap">
+      <h2>Mô hình và dữ liệu</h2>
+      <div class="about">
+        <div>
+          <h3>CoTMix</h3>
+          <p>CoTMix là phương pháp thích nghi miền cho chuỗi thời gian: học từ người đã có nhãn rồi thích nghi sang người chưa có nhãn. Khi huấn luyện, tín hiệu của hai người được trộn theo thời gian, sau đó học tương phản giúp mô hình cho kết quả nhất quán giữa tín hiệu gốc và tín hiệu trộn.</p>
+          <p>Bộ mã hóa ứng dụng đang dùng là CNN 1D gồm ba khối tích chập, theo sau là một lớp tuyến tính sáu đầu ra. Thử nghiệm DINOv3 trong kho mã là phần riêng và không chạy trong ứng dụng.</p>
+        </div>
+        <div>
+          <h3>UCI-HAR</h3>
+          <p>Bộ dữ liệu công khai ghi lại gia tốc kế và con quay hồi chuyển của điện thoại đeo ở thắt lưng trong lúc người tham gia thực hiện sáu hoạt động.</p>
+          <p>Chín kênh đầu vào gồm gia tốc cơ thể, vận tốc góc và gia tốc tổng, mỗi loại đo theo ba trục X, Y, Z. <a href="https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones">Xem UCI-HAR tại kho dữ liệu UCI</a></p>
+        </div>
+      </div>
+      <table class="facts">
+        <caption>Thông số và nguồn</caption>
+        <thead><tr><th scope="col">Thông số</th><th scope="col">Giá trị</th><th scope="col">Nguồn trong dự án</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Cửa sổ đầu vào</th><td>9 kênh × 128 mốc, 50&nbsp;Hz</td><td><code>app.py</code></td></tr>
+          <tr><th scope="row">Bộ mã hóa</th><td>CNN 1D, 128 đặc trưng</td><td>Đọc từ <code>cotmix_uci_har.pt</code></td></tr>
+          <tr><th scope="row">Số tham số</th><td>200.902</td><td>Đếm từ <code>cotmix_uci_har.pt</code></td></tr>
+          <tr><th scope="row">Dữ liệu trong dự án</th><td>30 người, 10.299 cửa sổ</td><td>Đếm từ <code>CoTMix/data/HAR</code></td></tr>
+          <tr><th scope="row">Dự đoán đúng trên mẫu đi kèm</th><td>20/24 cửa sổ</td><td><code>evidence/results_after.json</code>, mục F05</td></tr>
+        </tbody>
+      </table>
+      <p class="fine">24 cửa sổ mẫu là tập rất nhỏ, chỉ dùng để kiểm tra nhanh ứng dụng, không đại diện cho độ chính xác chung của mô hình.</p>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap">
+      <div class="cta-box">
+        <div class="corners"><i></i></div>
+        <div>
+          <h2>Thử với dữ liệu mẫu hoặc tệp của bạn</h2>
+          <p>Chọn một hoạt động, xem dạng sóng rồi nhấn phân loại.</p>
+          <p id="local-note" hidden>Ứng dụng chạy trên máy này: mở nó trước bằng lệnh <code>python app.py</code></p>
+        </div>
+        <a class="btn" data-app>Dùng thử ngay</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="PhonePose, về đầu trang"><span>Phone<span>Pose</span></span></a>
+    <span>Sản phẩm của chuyên đề học thuật, không dùng cho mục đích y tế.</span>
+    <a href="#mo-hinh">Nguồn số liệu</a>
+  </div>
+</footer>
+
+<script>
+/* Tín hiệu và đầu ra mô hình trích từ uci_har_test_samples.npz + cotmix_uci_har.pt.
+   x: 9 kênh x 128 mốc, đơn vị gốc nhân 100; p: xác suất (%) theo thứ tự lớp; f: 128 đặc trưng (0-100). */
+const DATA = {"acts":{"walk":{"p":[47.69,44.27,3.03,2.08,2.41,0.53],"x":[[4,5,5,7,9,10,12,17,21,20,19,19,17,13,8,0,-2,0,4,8,8,1,-12,-30,-36,-27,-20,-17,-10,-6,-5,-7,-8,4,14,9,3,8,16,26,29,27,28,22,10,-2,-25,-29,-8,5,9,4,-6,-10,-17,-18,-13,-16,-13,-9,-11,-10,-9,-5,2,3,3,3,2,3,6,9,12,17,15,12,18,21,13,1,-8,-9,-4,3,10,11,3,-8,-16,-17,-14,-11,-7,-3,-4,-4,-2,-2,-1,1,2,1,-3,-3,1,12,20,13,2,-4,-11,-21,-25,-17,-3,7,11,6,-2,-7,-9,-8,-6,-8,-6,-5,-5,-3],[11,9,8,10,14,20,23,25,27,31,34,24,6,-9,-22,-26,-17,-6,-2,0,2,6,11,14,14,10,5,3,5,8,9,7,5,3,1,4,10,12,10,5,-10,-26,-34,-41,-41,-21,-1,3,-2,-11,-17,-21,-18,-9,-2,7,13,16,17,9,8,11,13,15,11,12,9,5,5,4,7,6,0,-2,-2,4,5,-1,-9,-17,-16,-13,-12,-11,-13,-10,-7,-6,-4,-5,-6,-7,-8,-7,-8,-6,-1,1,0,-2,-3,-2,3,10,10,4,0,-3,-2,-6,-16,-21,-16,-11,-7,-7,-12,-16,-15,-13,-12,-12,-16,-23,-29,-33,-37,-37],[1,0,-1,2,7,11,9,6,4,0,-5,-10,-16,-23,-27,-19,-4,-2,-5,-8,-10,-9,-3,10,17,14,12,11,9,10,12,14,16,15,11,8,12,17,17,18,17,9,-5,-20,-19,-5,-7,-10,-12,-19,-11,0,8,14,6,1,-3,-6,1,5,7,8,4,1,-2,2,8,5,4,7,8,12,11,6,3,-2,-7,-17,-28,-26,-14,-5,5,6,-4,-15,-21,-10,4,8,9,7,6,3,0,0,1,3,6,8,11,13,13,10,2,-7,-15,-16,-12,-5,6,12,3,-12,-28,-33,-21,-6,3,5,-3,-10,-12,-18,-20,-18,-21,-21],[69,74,64,60,66,70,68,66,61,30,-17,-43,-43,-38,-30,-3,18,20,20,18,14,4,-11,-18,-17,-16,-20,-34,-49,-55,-46,-42,-49,-46,-39,-33,-44,-59,-54,-48,-37,13,70,83,47,7,-16,-23,0,27,30,29,35,48,62,64,60,56,50,49,53,49,37,23,21,28,26,23,22,14,16,28,42,51,35,17,9,2,1,2,0,3,10,27,32,13,-13,-22,-13,-4,-3,-5,-13,-20,-23,-27,-34,-46,-53,-46,-37,-22,-11,-22,-36,-41,-44,-55,-81,-89,-58,-21,7,18,10,5,0,12,44,71,101,123,131,156,190,210,233,262],[-11,3,20,24,23,14,0,4,8,-4,-22,-50,-62,-31,22,67,59,14,-2,14,47,75,61,32,5,-13,-9,-16,-25,-15,-6,-1,-13,-27,-14,6,15,22,26,26,14,0,27,84,110,65,-12,-42,-27,4,38,25,-17,-44,-55,-31,-5,-3,1,-8,-25,-36,-44,-27,-1,13,7,-7,0,5,6,11,5,1,-29,-99,-132,-87,-3,63,84,46,-16,-45,-51,-13,50,68,43,7,-4,-2,-9,2,7,5,8,-2,-5,3,14,14,7,4,-17,-24,4,34,45,33,20,-7,-45,-41,-14,10,29,21,-9,-51,-79,-69,-56,-46,-39,-45,-43,-42],[4,-1,-13,-24,-39,-49,-47,-42,-41,-39,-40,-44,-39,-33,-32,-30,-25,-11,1,2,2,6,19,38,50,52,49,44,35,29,31,27,25,25,21,11,5,10,16,13,18,31,31,4,-37,-52,-31,-3,23,28,-4,-41,-65,-68,-49,-37,-18,0,2,7,3,-1,8,14,20,23,16,10,4,-4,-18,-31,-43,-54,-51,-46,-41,-28,-14,3,13,19,24,19,15,14,11,14,19,27,32,25,15,8,7,11,13,10,3,-10,-21,-21,-17,-11,4,21,30,32,35,36,28,22,23,27,29,27,17,-3,-17,-15,-7,0,1,0,-4,-19,-39,-56],[105,106,106,108,110,111,113,118,122,121,120,120,118,114,108,101,98,101,105,109,109,102,88,71,65,74,81,84,91,95,96,94,93,105,115,110,105,109,117,127,130,128,129,123,112,99,76,72,93,106,110,106,95,91,84,83,89,85,89,93,91,92,93,97,104,104,105,105,104,105,108,110,114,118,116,114,119,122,115,102,93,92,98,104,111,113,104,93,85,84,88,91,95,98,97,98,99,99,100,103,104,102,99,98,103,114,121,115,104,98,90,80,77,84,98,108,112,108,99,95,93,94,95,94,95,96,97,98],[-3,-5,-6,-4,0,6,9,11,13,17,20,10,-8,-23,-36,-40,-30,-20,-16,-13,-11,-7,-3,0,1,-3,-9,-10,-8,-4,-4,-5,-7,-10,-11,-8,-2,0,-2,-7,-21,-38,-45,-52,-52,-32,-12,-8,-13,-22,-28,-31,-29,-20,-13,-4,3,6,6,-1,-2,0,3,5,1,1,-1,-6,-5,-6,-3,-5,-11,-12,-12,-6,-5,-12,-19,-27,-27,-23,-23,-22,-23,-20,-17,-17,-14,-15,-17,-18,-18,-18,-19,-16,-12,-10,-10,-13,-14,-13,-8,0,-1,-7,-11,-14,-13,-17,-28,-32,-27,-22,-19,-19,-24,-27,-27,-25,-23,-24,-28,-35,-41,-46,-49,-49],[-13,-15,-16,-13,-8,-4,-6,-9,-11,-15,-20,-25,-31,-38,-42,-34,-20,-17,-21,-23,-26,-25,-18,-5,1,-1,-3,-5,-7,-6,-4,-2,0,-1,-5,-8,-5,0,1,2,1,-8,-21,-36,-35,-22,-24,-26,-28,-35,-27,-16,-8,-2,-10,-15,-19,-22,-14,-11,-9,-8,-12,-15,-18,-13,-7,-11,-11,-9,-7,-4,-5,-9,-12,-17,-22,-32,-43,-41,-29,-20,-10,-9,-18,-30,-36,-25,-11,-6,-6,-7,-9,-11,-14,-14,-14,-12,-9,-7,-4,-2,-2,-4,-13,-22,-29,-31,-27,-20,-9,-3,-12,-27,-43,-48,-36,-21,-12,-10,-18,-25,-27,-33,-35,-33,-36,-36]]},"upstairs":{"p":[0.98,96.68,0.91,0.23,0.93,0.27],"x":[[-19,-6,-10,-6,4,-7,-10,-15,-27,-27,-32,-30,-24,-27,-20,-15,-12,-6,-3,2,3,0,6,9,10,13,14,18,28,37,44,52,51,43,23,-10,-20,-9,-10,-9,-4,-8,-12,-18,-28,-30,-33,-33,-25,-16,-6,-2,-2,0,-4,-8,-9,-10,-7,2,10,19,27,35,47,52,36,15,1,-9,-13,-13,-10,-5,-2,-3,-7,-12,-19,-28,-34,-34,-27,-17,-12,-13,-13,-9,-6,-3,0,5,11,11,10,12,15,24,42,55,56,47,32,8,-13,-16,-8,-3,-4,-4,-7,-11,-19,-28,-32,-36,-41,-37,-30,-22,-11,-10,-11,-6,-7,-5,-2,-1],[-19,-20,-21,-18,-14,-9,-3,0,5,10,12,13,13,11,8,5,7,9,12,18,19,20,25,25,23,26,22,12,4,4,7,2,-5,-11,-16,-16,-18,-20,-17,-15,-6,0,0,3,1,-3,-3,-1,6,8,5,5,3,-1,-6,-6,-3,-1,4,5,2,1,-2,-11,-22,-29,-36,-42,-32,-19,-13,-8,-9,-12,-10,-9,-5,2,5,11,16,17,17,10,0,-1,2,7,14,24,28,29,31,29,23,15,8,8,9,8,4,-4,-10,-11,-11,-11,-11,-11,-10,-9,-6,-6,-6,-5,-4,-3,2,5,6,5,-1,-10,-17,-18,-15,-10,-2,5],[20,-15,-27,-31,-27,-13,-5,4,10,8,10,6,4,4,2,5,5,3,3,-2,0,1,0,1,1,2,0,-7,-14,-19,-18,-24,-39,-45,-29,-5,1,-5,-3,-1,1,3,1,1,4,10,14,13,11,10,7,4,4,5,8,11,16,23,22,20,24,24,13,-3,-15,-11,4,29,39,15,-15,-27,-33,-28,-18,-12,-1,6,5,8,7,2,0,-2,-2,0,0,1,-1,-6,-7,-8,-6,-3,-1,-2,-7,-14,-17,-21,-33,-47,-44,-24,-5,1,-5,-8,-4,-5,-3,0,1,6,9,10,13,11,12,11,5,8,12,15,18,17,20,22],[-33,-32,-58,-77,-82,-79,-67,-56,-43,-39,-43,-39,-41,-41,-37,-36,-22,-10,-12,-19,-25,-32,-39,-39,-40,-45,-46,-41,-35,-39,-46,-48,-52,-47,-35,-23,2,18,9,6,15,14,15,19,19,25,28,21,12,7,9,9,-3,-18,-30,-37,-39,-37,-37,-42,-46,-47,-55,-62,-65,-83,-107,-87,-33,-8,-20,-48,-66,-73,-73,-61,-50,-34,-18,-21,-22,-31,-42,-41,-36,-23,-13,-4,7,2,-5,-16,-30,-34,-34,-27,-12,-1,-9,-21,-17,-20,-22,-8,7,25,33,29,35,36,31,33,32,39,49,49,44,35,30,28,25,20,14,15,14,10,9,6],[-109,-107,-57,-7,26,52,68,66,49,29,3,-13,-6,-8,-16,-21,-28,-25,-25,-30,-28,-29,-22,-7,-4,-14,-23,-9,16,24,3,-21,-2,50,87,76,32,19,25,19,12,6,18,32,30,34,25,4,-19,-32,-17,-10,-7,7,19,28,9,-8,6,12,6,2,-11,-20,12,77,105,65,-20,-93,-98,-51,-9,28,48,33,32,37,20,12,-11,-39,-41,-38,-27,-21,-22,-22,-25,-21,-19,-16,-9,-13,-17,-21,-20,-13,-24,-57,-87,-41,51,86,81,56,22,30,43,35,36,33,31,36,23,9,-2,-16,-28,-35,-20,0,2,-2,-2,-2,-4,-10],[-14,-19,-22,-32,-45,-53,-58,-60,-58,-52,-36,-21,-12,-6,-6,-5,-2,-3,-7,-9,-7,-1,5,8,9,11,18,25,24,20,17,28,47,57,54,52,53,47,35,24,14,8,7,12,23,30,29,27,27,28,31,38,43,39,32,29,32,36,35,31,25,23,30,43,48,30,-2,-20,-29,-34,-24,-18,-18,-24,-45,-65,-77,-78,-67,-56,-37,-20,-14,-13,-20,-30,-33,-31,-26,-20,-9,-1,-1,1,3,5,10,19,26,29,44,67,67,60,64,64,60,57,45,33,20,5,6,13,18,24,27,32,39,41,37,30,22,11,1,-5,-8,-5],[77,90,87,91,101,90,86,82,70,69,65,66,72,70,77,82,85,91,94,99,99,97,103,106,107,110,111,115,124,133,141,148,147,139,119,87,77,87,87,87,93,89,85,79,69,67,64,64,72,81,91,95,95,97,93,89,89,87,90,99,107,116,124,132,144,149,133,112,98,88,84,84,87,92,95,94,90,85,78,69,63,63,71,81,85,84,84,88,92,94,97,102,108,108,107,109,112,121,138,152,153,143,128,105,84,80,88,94,93,92,90,85,78,69,65,61,56,60,67,75,86,87,86,91,90,92,95,96],[-43,-44,-44,-41,-38,-32,-27,-23,-18,-13,-11,-11,-11,-12,-16,-19,-17,-15,-12,-6,-5,-4,1,1,-1,1,-3,-13,-21,-21,-17,-22,-30,-35,-40,-41,-43,-44,-41,-39,-30,-24,-24,-21,-23,-27,-27,-25,-18,-16,-19,-19,-21,-25,-29,-29,-27,-24,-19,-19,-22,-23,-26,-35,-46,-53,-60,-66,-56,-42,-37,-32,-32,-36,-34,-33,-29,-22,-19,-13,-8,-7,-7,-14,-24,-26,-22,-18,-11,-1,2,4,6,3,-3,-11,-17,-17,-16,-18,-22,-29,-35,-36,-36,-36,-37,-36,-35,-34,-32,-31,-31,-30,-29,-28,-23,-20,-18,-20,-26,-35,-42,-42,-39,-35,-27,-19],[-5,-40,-52,-55,-51,-38,-30,-20,-15,-17,-15,-18,-21,-20,-22,-19,-20,-21,-21,-26,-24,-24,-24,-23,-23,-22,-24,-30,-38,-43,-42,-47,-62,-68,-53,-28,-22,-28,-26,-24,-23,-20,-22,-23,-19,-14,-10,-11,-13,-13,-17,-20,-20,-19,-16,-13,-8,-2,-2,-4,0,0,-11,-28,-39,-36,-20,5,15,-9,-39,-51,-57,-51,-42,-36,-25,-18,-18,-16,-16,-21,-23,-25,-26,-24,-23,-22,-24,-29,-30,-31,-29,-26,-24,-25,-29,-37,-40,-44,-56,-70,-67,-47,-28,-21,-28,-30,-27,-28,-26,-23,-23,-17,-15,-14,-10,-13,-12,-13,-19,-16,-12,-9,-6,-7,-5,-3]]},"downstairs":{"p":[0.89,1.42,96.24,0.57,0.49,0.39],"x":[[-9,-11,-14,-24,-34,-39,-40,-32,-14,-10,-12,-2,2,8,23,33,63,87,69,52,47,25,6,0,-16,-29,-32,-35,-30,-22,-17,-20,-30,-29,-25,-23,-20,-22,-20,-12,-5,3,8,14,23,35,64,90,73,29,3,-6,-9,-1,5,1,-10,-18,-22,-24,-18,-18,-22,-25,-30,-23,-17,-17,-20,-27,-18,-2,10,21,26,36,52,66,68,58,48,31,7,-6,-13,-19,-25,-28,-35,-41,-32,-24,-19,-14,-14,-15,-18,-21,-20,-18,-18,-17,-16,-12,0,15,22,25,37,56,68,60,33,13,6,10,14,7,-3,-19,-26,-18,-23,-22,-16,-19,-14,-14],[14,12,13,12,12,12,12,13,13,13,13,11,6,-2,-10,-20,-30,-28,-11,8,14,7,0,-3,-4,5,15,16,12,3,0,1,0,2,6,12,10,5,6,4,2,-2,-10,-20,-31,-28,-11,2,2,-1,5,8,9,18,16,10,4,-3,4,8,9,12,9,11,11,8,8,5,4,1,-4,-6,-7,-7,-10,-17,-31,-44,-36,-15,5,21,19,6,-3,-13,-14,-9,-8,0,3,-1,0,-1,-1,0,0,4,7,7,6,9,11,4,-8,-22,-32,-32,-25,-11,4,7,1,-2,-4,2,18,21,15,14,5,1,4,5,9,14,16,15],[1,1,2,1,2,5,10,11,5,1,3,2,-7,-14,-9,1,11,22,16,-5,-17,-12,6,25,27,21,18,15,8,3,4,9,18,19,10,5,2,6,11,12,12,1,-18,-31,-32,-25,-25,-33,-32,6,50,38,10,-2,-32,-36,-6,4,10,6,-6,-4,-10,-7,1,-3,3,1,-3,0,-4,-6,-12,-19,-9,2,9,12,15,13,-2,-16,-16,-5,8,14,17,17,20,19,9,2,-1,4,9,9,11,11,14,19,15,13,13,5,-11,-25,-27,-22,-19,-19,-30,-35,-6,35,37,12,-6,-14,-9,-1,-2,2,2,0,5,3,1,1],[67,75,86,88,93,88,97,107,99,90,73,50,22,-7,-6,10,39,84,85,49,28,5,12,49,50,45,38,17,9,-5,-5,-1,-8,3,13,22,30,30,45,48,48,66,80,94,97,93,92,63,13,-8,30,76,88,85,55,14,9,34,57,81,101,99,82,61,46,48,57,61,60,55,57,52,27,-10,-26,-4,16,25,51,76,81,66,35,5,-3,14,19,15,20,10,2,2,-3,1,1,0,2,0,3,3,3,2,1,15,43,76,92,85,85,82,41,-14,-21,20,62,80,55,16,3,-2,5,29,34,35,39,30,25,17],[-15,9,24,8,2,-2,-10,-8,-6,7,25,25,17,12,8,16,15,-56,-122,-60,36,48,37,26,-8,-29,-51,-70,-52,-22,19,36,-5,-46,-60,-47,-20,-7,3,4,-9,-12,-17,-13,11,27,37,75,130,98,-11,-110,-170,-107,-3,6,5,-10,-40,-33,-33,-8,14,5,11,8,13,15,0,2,7,28,40,30,23,-2,-16,-8,-10,-41,-74,-47,-8,4,21,25,22,12,-20,-40,-31,-13,-4,-11,-20,-17,-11,-12,-6,-8,-15,-14,-27,-39,-27,1,45,62,15,-14,52,111,67,-7,-65,-90,-44,-20,-52,-53,-39,-27,-7,1,8,7,14,43],[0,-9,-13,-7,1,10,18,18,13,-2,-19,-21,-15,-13,-9,-10,-33,-63,-69,-45,-14,6,19,22,17,15,13,11,8,-2,-15,-31,-39,-34,-24,-12,-4,-2,-3,-8,-12,7,39,48,36,29,19,-20,-71,-85,-68,-39,6,39,37,23,7,-3,3,9,18,24,10,2,3,3,3,-5,-13,-15,-11,-7,-12,-12,-4,2,-4,-32,-69,-83,-58,-22,8,44,48,33,31,14,-4,-4,-8,-11,-10,-11,-13,-17,-20,-20,-20,-20,-18,-14,-10,-1,18,29,18,-1,-7,-9,-24,-49,-59,-43,-28,-15,-5,-5,6,14,13,15,13,9,7,3,3,-2],[91,89,86,77,67,62,60,68,86,91,88,99,103,108,123,133,163,187,169,152,147,125,106,100,84,71,68,64,70,78,83,80,70,71,75,77,81,78,80,88,95,104,108,114,123,135,164,190,173,129,103,94,91,99,105,101,90,82,78,76,82,82,78,76,70,77,84,83,80,74,83,98,110,121,126,136,152,167,168,158,149,131,108,94,87,81,75,73,65,60,68,77,82,87,86,86,83,80,81,83,83,84,85,89,101,116,123,126,138,157,169,160,134,113,106,111,115,107,97,81,75,82,77,79,85,82,87,87],[-2,-4,-3,-4,-4,-4,-5,-4,-3,-3,-3,-5,-10,-19,-26,-36,-46,-44,-28,-8,-2,-9,-16,-19,-20,-11,-1,0,-4,-12,-16,-15,-15,-13,-10,-4,-5,-10,-9,-11,-13,-17,-25,-35,-46,-43,-26,-13,-12,-15,-9,-7,-5,4,1,-5,-10,-17,-10,-7,-5,-2,-5,-3,-3,-6,-6,-9,-9,-12,-18,-19,-21,-21,-23,-30,-44,-58,-50,-28,-8,8,6,-7,-17,-26,-27,-22,-21,-14,-11,-14,-14,-15,-14,-13,-14,-10,-7,-7,-8,-5,-2,-10,-22,-36,-46,-46,-39,-25,-10,-7,-13,-16,-18,-12,3,6,1,-1,-9,-14,-11,-9,-6,-1,1,0],[-15,-14,-14,-14,-13,-10,-6,-5,-11,-14,-13,-14,-22,-30,-24,-14,-4,6,0,-21,-32,-27,-9,10,12,6,3,0,-7,-12,-11,-6,3,4,-4,-10,-12,-9,-4,-2,-2,-13,-32,-45,-46,-39,-39,-47,-45,-7,37,25,-3,-15,-45,-49,-19,-9,-3,-7,-19,-16,-22,-20,-11,-15,-9,-11,-16,-12,-17,-18,-25,-31,-21,-11,-4,0,3,1,-15,-29,-29,-18,-5,2,4,4,7,6,-4,-11,-14,-10,-4,-4,-2,-2,1,6,2,0,0,-8,-24,-38,-40,-35,-32,-32,-42,-48,-19,23,25,-1,-18,-27,-22,-13,-15,-11,-10,-12,-8,-9,-11,-12]]},"sit":{"p":[0.79,0.58,0.69,95.47,1.68,0.8],"x":[[0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,1,1,0,0,0,0,0,1,0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0,0,0,0,0,-1,-1,0,0,0,0,0,0,0,0,0,0,0,-1,0,0,0,0,0,0,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,0,0,0,0,-1,0,0,0,0,0,0,0,0,1,1,0],[-1,-1,-1,-2,-2,-2,-2,-2,-1,-1,-2,-1,-1,-1,-1,-1,-1,-1,-1,-2,-2,-2,-2,-1,-1,-1,-1,-1,-1,0,-1,-1,0,0,0,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,1,1,2,2,1,1,1,0,0,1,1,1,1,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,0,-1,-1,0,0,0,0,0,0,0,1,1,0,0,0,0],[0,0,0,0,0,-1,-1,-1,-1,-1,-1,0,0,0,1,0,0,-1,-1,0,1,0,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,2,3,2,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,-1,0,0,0,0,1,1,0,0,-1,-1,-2,-2,-1,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-2,-2],[0,0,0,0,0,1,1,0,-1,-1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,0,1,2,1,0,0,1,1,0,-1,0,1,1,1,0,0,0,1,1,1,1,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-2,-1,0,0,0,0,0,0,-1,-2,-2,-1,0,0,0,-1,-1,-1,-1,0,0,1,0,-1,0,0,-1,-1,0,-1,-1,-1,0,0,1,1,1,0,0,0,0,0,0,0,0,1,0,0,-1,-1,0,1,1,0,1,0,0,0,0,0,0,0,0,0,0,0],[1,1,2,2,1,0,0,1,1,1,1,0,0,0,-1,-2,-1,-1,0,-1,-2,-1,0,0,0,0,0,0,0,1,2,2,2,1,1,1,1,1,0,-1,-1,-1,-1,-1,-1,-1,-1,0,1,1,1,1,1,1,1,0,-1,-1,-1,0,0,0,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,-2,-4,-4,-3,-2,-2,-2,-2,-1,-1,-1,-1,0,0,1,0,-2,-3,-2,-2,-2,-2,-2,-1,-1,-2,-3,-2,-2,-1,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],[2,3,2,1,1,1,1,1,1,1,2,1,0,0,0,0,-1,-2,-2,-1,-2,-2,-2,-2,-2,-2,-2,-1,-2,-2,-2,-2,-1,-1,-1,-1,-2,-2,-2,-1,-1,-1,-2,-2,-2,-2,-1,-1,-2,-2,-2,-1,-1,-1,-1,-1,0,0,0,-1,-1,-1,-1,0,-1,0,0,0,-1,-1,0,0,0,0,-1,-1,0,0,1,0,1,1,0,0,1,1,0,0,0,0,-1,-1,-1,-1,0,0,0,-1,-1,-1,-1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,-1,0,0,0,-1,-1,-1],[101,101,102,102,102,102,102,102,102,102,102,102,102,102,101,102,102,102,102,102,102,103,103,103,102,102,101,101,102,102,103,102,102,102,102,102,103,102,102,102,102,102,102,102,101,102,102,102,102,102,102,102,102,102,102,102,101,101,102,102,102,102,102,102,102,102,102,102,102,101,102,102,102,102,102,102,101,101,101,101,101,102,102,102,102,101,102,102,102,102,102,102,102,102,102,102,102,102,101,102,102,102,102,102,101,102,102,102,102,101,101,101,102,102,102,101,101,101,102,102,102,102,102,102,102,102,103,102],[10,10,10,9,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,9,10,10,10,10,11,10,11,11,10,10,11,11,11,10,11,11,11,11,11,11,11,11,11,10,11,11,11,11,10,11,11,11,11,11,11,11,11,11,11,10,11,11,11,11,11,11,11,11,12,12,11,11,11,11,12,12,12,12,12,11,11,11,11,11,11,11,11,11,11,10,11,11,11,11,11,11,11,11,12,12,12,12,12,12,11,11,11,12,12,12,11,10,10,11,11,11,11,11,11,11,11,11,11,11,11,11],[4,3,3,3,3,3,2,2,2,3,3,3,3,4,4,4,3,3,2,3,4,3,3,3,3,3,3,3,3,4,3,3,3,3,3,3,3,3,4,4,4,3,3,3,3,3,3,3,4,3,3,3,3,3,3,5,6,5,3,3,4,4,4,4,4,4,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,3,3,3,3,3,3,3,3,3,4,4,4,4,3,3,2,2,2,2,3,3,2,3,3,2,2,2,2,3,2,2,3,3,3,2,2,2,2,3,2,2,2,2,2,2,2,2]]},"stand":{"p":[0.4,0.7,0.4,2.04,95.93,0.53],"x":[[0,0,0,0,0,0,0,0,0,1,1,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0,0,-1,-1,-1,-1,0,0,0,1,1,0,0,-1,-1,0,0,0,-1,-2,-2,-3],[1,1,1,2,2,1,1,2,2,2,2,2,2,1,2,1,1,1,1,1,1,1,1,2,2,1,2,2,2,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,-1,-1,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,0,0,0,-1,-1,-2,-2,-1,-1,0,-1,-1,-1,-1,-1],[2,2,1,1,0,1,1,1,2,2,1,1,1,0,0,0,1,2,1,0,0,0,1,1,1,0,0,0,1,1,0,0,0,0,0,0,-1,-1,-1,0,0,0,0,0,0,-1,-2,-1,0,0,-1,-1,-1,-1,-1,-1,-1,-1,0,0,-1,0,-1,-1,-2,-2,-1,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-2,-1,-1,-1,-1,-2,-1,-1,-2,-2,-2,-2,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,-1,-1,-1,-1,0,-1,-1,-1,-1,-1,0,0,1,1,1,0,0,0,-1,0,1,2,3],[-3,-2,-2,-2,-2,-2,-1,-1,-1,0,0,0,0,1,2,2,2,1,1,2,2,2,2,1,1,2,2,2,2,2,1,1,1,1,2,1,1,1,1,1,1,1,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,1,1,1,2,2,2,2,2,3,4,5,6,6,6,6,6,6,6,6,6,5,4,4,4,3,3,2,2,2,1,1,1,1,1,1,0,0,0,0,0,-1,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-2,-2,-3,-3,-4,-4,-3,-3,-2,-3,-4,-4,-4,-5,-6,-5],[0,-1,0,1,0,0,0,0,0,0,0,0,-1,-1,-1,-1,-2,-2,-2,-2,-1,-1,-1,-2,-2,-2,-2,-1,-1,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-1,-1,-1,-1,0,0,0,0,-1,-1,-1,-1,-1,-2,-2,-2,-1,-2,-3,-3,-3,-2,-2,-2,-2,-3,-3,-2,-2,-2,-2,-1,0,0,-1,-1,-1,-1,-2,-1,0,0,-1,0,0,0,1,0,0,0,1,1,1,1,0,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,0,0,0,0,-2,-5],[-1,-1,0,0,0,0,-1,-1,-1,-1,-1,0,0,0,0,0,1,1,0,0,0,0,0,1,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,2,2,1,1,1,1,0,0,1,1,2,2,2,2,2,2,2,2,2,1,1,2,2,2,1,0,0,0,1,0,0,0,0,0,0,-1,-1,0,1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,-1,-1,0,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,0,1,1,0,0,1,1,1,2,2,1,1,0,0],[101,101,101,101,101,101,101,101,101,102,102,101,101,102,102,102,102,101,101,101,102,102,101,101,101,101,101,101,101,101,101,101,101,101,101,101,102,102,101,101,101,101,102,101,101,101,101,102,102,102,102,102,101,101,101,101,101,101,101,101,101,101,101,101,101,101,101,101,101,101,102,102,102,101,101,102,102,101,101,101,101,101,101,102,101,101,101,101,101,101,101,101,101,101,102,101,101,101,101,101,101,101,101,101,101,101,101,101,100,100,101,101,101,101,102,102,102,101,101,100,100,101,101,101,101,100,99,99],[-14,-14,-14,-13,-13,-14,-14,-14,-13,-13,-13,-13,-13,-14,-13,-14,-14,-14,-14,-14,-14,-14,-13,-13,-13,-13,-13,-13,-13,-13,-14,-14,-14,-14,-14,-14,-14,-13,-14,-14,-14,-14,-14,-14,-14,-14,-14,-14,-13,-13,-14,-14,-14,-14,-14,-14,-14,-14,-15,-14,-14,-14,-14,-14,-15,-15,-15,-15,-14,-14,-15,-15,-15,-15,-15,-15,-15,-14,-14,-14,-14,-14,-15,-15,-15,-14,-14,-14,-14,-14,-14,-14,-15,-15,-15,-14,-14,-14,-14,-14,-14,-14,-14,-14,-13,-14,-14,-14,-14,-15,-15,-15,-14,-14,-14,-14,-14,-15,-16,-16,-15,-15,-14,-15,-15,-15,-15,-15],[-12,-12,-12,-13,-14,-13,-13,-13,-12,-12,-13,-13,-13,-13,-13,-14,-13,-12,-13,-13,-13,-13,-13,-13,-13,-13,-13,-13,-13,-13,-13,-13,-13,-13,-13,-14,-15,-15,-14,-13,-13,-13,-13,-13,-13,-14,-15,-14,-13,-13,-14,-14,-14,-14,-14,-14,-14,-14,-13,-13,-14,-13,-14,-14,-15,-15,-14,-13,-14,-14,-14,-14,-14,-14,-14,-14,-14,-14,-14,-14,-14,-14,-15,-15,-14,-15,-15,-15,-15,-15,-15,-16,-16,-15,-15,-15,-15,-14,-15,-15,-15,-14,-14,-13,-14,-15,-15,-14,-14,-14,-14,-14,-15,-15,-15,-14,-14,-13,-13,-13,-13,-14,-14,-14,-14,-13,-12,-11]]},"lie":{"p":[0.2,0.11,0.05,0.53,0.33,98.78],"x":[[-1,-1,-1,-1,-1,-1,-1,-1,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,-1,-1,0,0,0,0,0,0,0,0,0,1,1,0,0,0,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,0,0,0,-1,0,0,0,0,0,0,0,0,0,0,1,1,1,0,-1,0,0,-1,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,-1,0,0,1,0,-1,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0],[0,0,0,0,0,-1,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,0,0,0,0,1,0,0,0,1,1,0,0,0,0,-1,0,0,0,0,0,1,0,0,1,0,0,0,-1,0,0,1,0,-1,0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,1,1,1,1,0,0,0,0,0,0,0,0,0,-1,0,0,0,0,-1,0,1,1,1,0,-1,-1,0,0,1,0,0,0,0,0,0,0,0,0],[0,0,-1,-1,0,0,0,-1,-2,-1,0,0,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,1,0,0,1,2,1,0,1,0,0,-1,0,1,1,1,0,0,0,0,1,2,2,2,1,1,1,1,1,1,1,1,0,1,0,0,-2,-4,-1,2,2,0,-1,-2,-1,2,1,1,0,0,0,-1,-1,-1,-1,-1,0,0,0,-2,-1,0,0,1,0,0,0,-1,-1,-1,-1,0,0,-1,-1,-1,0],[1,1,0,0,0,1,1,1,2,4,4,2,1,1,2,0,0,0,1,1,0,-1,0,1,0,0,0,0,1,1,0,0,-1,-2,-1,-1,-2,-2,-3,-3,-4,-3,-2,-3,-4,-4,-4,-4,-5,-5,-5,-4,-4,-3,-3,-1,0,-2,-4,-3,-2,-1,-2,-3,-4,-3,-4,-4,-4,-4,-3,-2,-2,-2,-2,-2,-2,-2,-2,-2,-2,-1,0,3,5,3,2,3,3,3,3,2,1,1,1,3,4,4,4,3,4,4,5,4,2,3,2,1,2,3,2,1,0,1,3,4,3,2,2,2,1,1,1,1,2,1,1,2],[0,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,1,1,1,0,0,0,0,-1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,0,0,0,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[15,15,15,15,15,15,15,15,15,16,15,14,14,15,15,15,15,15,15,15,14,14,15,15,15,15,15,15,14,14,14,14,14,14,14,15,15,15,15,15,14,15,15,15,15,15,15,15,15,15,15,15,15,16,16,16,15,15,15,16,16,15,15,15,16,15,16,16,16,16,16,16,16,15,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,15,16,16,15,16,16,16,16,16,16,15,15,14,14,14,15,15,15,15,15,15,15,15,15,15,14,14,14,14,14,14,15,14,14,14,14,15],[77,77,77,77,76,76,76,76,76,76,76,76,77,77,77,76,77,76,76,76,76,76,76,76,76,77,77,77,76,76,77,77,77,77,77,76,77,77,77,77,76,77,77,76,76,76,76,76,76,77,76,76,76,76,76,76,76,76,76,76,76,76,77,77,76,76,76,77,77,77,77,76,76,76,76,76,76,77,77,77,77,76,77,76,76,76,76,77,77,77,76,76,76,77,77,77,76,76,76,76,77,77,77,78,77,77,77,77,76,76,76,76,76,76,77,77,77,76,76,76,77,77,77,77,76,76,76,76],[65,65,65,64,64,64,64,64,64,64,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,64,64,64,64,65,65,64,64,65,65,65,65,65,65,65,64,64,65,65,65,65,64,64,65,65,65,64,64,64,64,65,65,65,65,64,64,64,64,64,64,64,64,64,64,64,63,63,64,64,64,64,65,65,65,65,65,65,64,64,65,65,65,65,65,64,64,64,65,65,64,64,64,65,66,65,64,64,64,64,65,65,65,65,64,64,65,65,65,65,65]]}},"f":[2,3,43,13,10,70,0,0,19,20,3,60,47,5,21,24,4,62,2,4,2,1,24,42,14,62,9,0,5,2,1,10,3,44,26,7,19,23,34,7,86,3,6,21,5,1,42,9,58,21,47,40,4,86,5,4,4,54,59,100,0,72,83,0,1,46,39,1,0,5,0,2,0,35,54,0,1,32,1,36,75,81,9,5,96,6,2,52,41,49,24,1,23,46,15,9,41,9,6,26,3,1,90,4,77,18,6,6,7,8,12,13,66,14,0,30,73,57,9,6,27,16,39,22,3,40,3,1],"peak":1.9,"gravity":1.02};
+
+(() => {
+  const APP_URL = window.PHONEPOSE_APP_URL;
+  document.querySelectorAll("[data-app]").forEach(a => { a.href = APP_URL; });
+  document.getElementById("local-note").hidden = !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(APP_URL);
+
+  // Màu và biểu tượng giống CLASSES, CHANNELS, POSTURE_ICONS trong app.py
+  const CHANNELS = [["body_acc_x","#3B82F6"],["body_acc_y","#14B8A6"],["body_acc_z","#8B5CF6"],["body_gyro_x","#F59E0B"],["body_gyro_y","#EF4444"],["body_gyro_z","#EC4899"],["total_acc_x","#0EA5E9"],["total_acc_y","#22C55E"],["total_acc_z","#64748B"]];
+  const CLASSES = {
+    walk: { i: 0, vi: "Đi bộ", c: "#7B4FE0", d: "Ba trục cùng dao động theo bước chân.", icon: '<circle cx="13" cy="4" r="2"/><path d="M12.5 7l-1.5 6"/><path d="M11 13l-3 7"/><path d="M11 13l4 3v4"/><path d="M12 9l-3 2"/><path d="M12 9l3 1.5"/>' },
+    upstairs: { i: 1, vi: "Đi lên cầu thang", c: "#22B8CF", d: "Trục X dao động mạnh hơn so với đi bộ.", icon: '<path d="M3 20h4v-4h4v-4h4v-4h4"/><path d="M14 3h6v6"/><path d="M20 3l-7 7"/>' },
+    downstairs: { i: 2, vi: "Đi xuống cầu thang", c: "#F06595", d: "Trục X dao động mạnh nhất trong sáu cửa sổ này.", icon: '<path d="M21 20h-4v-4h-4v-4H9V8H5"/><path d="M4 9V3h6"/><path d="M4 3l7 7"/>' },
+    sit: { i: 3, vi: "Ngồi", c: "#4C6EF5", d: "Gần như phẳng, trọng lực dồn vào trục X.", icon: '<circle cx="9" cy="4" r="2"/><path d="M9 7v7h6v6"/><path d="M9 10l4 2"/><path d="M5 12v8"/><path d="M5 16h4"/>' },
+    stand: { i: 4, vi: "Đứng", c: "#4DABF7", d: "Rất giống khi ngồi, khác ở trục Y và Z hơi âm.", icon: '<circle cx="12" cy="4" r="2"/><path d="M12 7v7"/><path d="M8 10l4-2 4 2"/><path d="M12 14l-2.5 7"/><path d="M12 14l2.5 7"/>' },
+    lie: { i: 5, vi: "Nằm", c: "#9775FA", d: "Trọng lực chuyển sang trục Y và Z vì thân người nằm ngang.", icon: '<circle cx="4.5" cy="11" r="2"/><path d="M7 12.5h12"/><path d="M11 12.5l-2-3"/><path d="M19 12.5l2 2"/><path d="M2 17h20"/>' }
+  };
+  const $ = id => document.getElementById(id);
+  const pct = v => v.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
+  const dec = (v, n) => v.toLocaleString("vi-VN", { minimumFractionDigits: n, maximumFractionDigits: n }).replace("-", "−");
+  const tile = (k, s) => `<span class="tile" style="--c:${CLASSES[k].c}"><svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${CLASSES[k].icon}</svg></span>`;
+
+  /* ---- Dải tín hiệu 9 kênh: cùng một thang đo cho cả sáu cửa sổ ---- */
+  const order = ["walk", "sit", "upstairs", "stand", "downstairs", "lie"];
+  const range = CHANNELS.map((_, ch) => {
+    const all = order.flatMap(k => DATA.acts[k].x[ch]);
+    return [Math.min(...all), Math.max(...all)];
+  });
+  const lanesSvg = k => '<svg viewBox="0 0 127 90" preserveAspectRatio="none" aria-hidden="true">' + CHANNELS.map(([, color], ch) => {
+    const [lo, hi] = range[ch];
+    const pts = DATA.acts[k].x[ch].map((v, t) => `${t},${(ch * 10 + 9.4 - 8.8 * (v - lo) / (hi - lo)).toFixed(2)}`).join(" ");
+    return `<polyline points="${pts}" stroke="${color}"/>`;
+  }).join("") + "</svg>";
+  const track = $("track");
+  const one = order.map(lanesSvg).join("");
+  track.innerHTML = one.repeat(4);
+  $("lanes").innerHTML = CHANNELS.map(([n, c]) => `<li><i style="background:${c}"></i><span>${n}</span></li>`).join("");
+
+  const PAUSE = '<svg class="ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
+  const PLAY = '<svg class="ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>';
+  const readout = $("readout"), play = $("play");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  let i = 6, timer = null, labelTimer = null;
+  const show = () => {
+    const k = order[i % 6], a = DATA.acts[k], best = Object.values(CLASSES).find(c => c.i === a.p.indexOf(Math.max(...a.p)));
+    readout.innerHTML = tile(k, 28) + `<div><b>${CLASSES[k].vi}</b><small>Mô hình dự đoán: ${best.vi}, ${pct(Math.max(...a.p))}</small></div>`;
+  };
+  const step = d => {
+    // Quay về bản sao ở giữa trước khi trượt để dải chạy liên tục
+    const base = 6 + (i % 6);
+    if (base !== i) { track.style.transition = "none"; track.style.setProperty("--i", base); track.getBoundingClientRect(); track.style.transition = ""; }
+    i = base + d;
+    track.style.setProperty("--i", i);
+    // Đổi nhãn khi cửa sổ mới đã vào phần lớn khung ngắm
+    clearTimeout(labelTimer);
+    labelTimer = setTimeout(show, reduce.matches ? 0 : 750);
+  };
+  const setPlaying = on => {
+    clearInterval(timer);
+    timer = on ? setInterval(() => { if (!document.hidden) step(1); }, 4200) : null;
+    play.innerHTML = on ? PAUSE : PLAY;
+    play.setAttribute("aria-label", on ? "Tạm dừng chuyển động" : "Chạy tiếp chuyển động");
+    readout.setAttribute("aria-live", on ? "off" : "polite");
+  };
+  show();
+  setPlaying(!reduce.matches);
+  reduce.addEventListener("change", e => setPlaying(!e.matches));
+  play.addEventListener("click", () => setPlaying(!timer));
+  $("prev").addEventListener("click", () => { setPlaying(false); step(-1); });
+  $("next").addEventListener("click", () => { setPlaying(false); step(1); });
+
+  /* ---- Sáu thẻ hoạt động: gia tốc tổng, thang chung -0,75 đến 2 g ---- */
+  const y = v => (100 * (1 - (v / 100 + .75) / 2.75)).toFixed(1);
+  $("acts").innerHTML = Object.entries(CLASSES).map(([k, c]) =>
+    `<li class="act" style="--c:${c.c}"><div class="act-head">${tile(k, 28)}<h3>${c.vi}</h3></div>
+     <div class="mini"><svg viewBox="0 0 127 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="127" y1="${y(0)}" y2="${y(0)}"/><line x1="0" x2="127" y1="${y(100)}" y2="${y(100)}"/>${
+      [8, 7, 6].map(ch => `<polyline stroke="${CHANNELS[ch][1]}" points="${DATA.acts[k].x[ch].map((v, t) => t + "," + y(v)).join(" ")}"/>`).join("")
+     }</svg></div><p>${c.d}</p></li>`).join("");
+
+  /* ---- Sáu bước, dùng cửa sổ đi xuống cầu thang ---- */
+  const S = DATA.acts.downstairs, OK = '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+  $("v1").innerHTML = `<table><thead><tr>${[0, 3, 6].map(ch => `<th scope="col">${CHANNELS[ch][0]}</th>`).join("")}</tr></thead><tbody>${
+    [0, 1, 2, 3].map(t => `<tr>${[0, 3, 6].map(ch => `<td>${dec(S.x[ch][t] / 100, 2)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  $("v2").innerHTML = `<ul class="checks"><li>${OK}Không có giá trị rỗng<b>9 × 128</b></li><li>${OK}Biên độ lớn nhất dưới 20<b>${dec(DATA.peak, 2)}</b></li><li>${OK}Trọng lực trong 0,7–1,4 g<b>${dec(DATA.gravity, 2)} g</b></li></ul>`;
+  $("v3").innerHTML = `<div class="cut corners"><i></i>${lanesSvg("downstairs")}</div>`;
+  $("v4").innerHTML = `<div class="cells" role="img" aria-label="128 đặc trưng do bộ mã hóa trả về">${DATA.f.map(v => `<i style="--v:${v}%"></i>`).join("")}</div>`;
+  const ranked = Object.values(CLASSES).sort((a, b) => S.p[b.i] - S.p[a.i]);
+  $("v5").innerHTML = `<ul class="bars">${ranked.map(c => `<li><span>${c.vi}</span><i style="--w:${S.p[c.i]}%;--c:${c.c}"></i><b>${pct(S.p[c.i])}</b></li>`).join("")}</ul>`;
+  $("v6").innerHTML = `<div class="verdict">${tile("downstairs", 30)}<div><strong>Đi xuống cầu thang</strong><span>Độ tin cậy ${pct(S.p[2])}, khớp nhãn thật</span></div></div>`;
+
+  /* ---- Danh mục trên màn hình nhỏ ---- */
+  const menu = $("menu"), mb = document.querySelector(".menu-btn");
+  const toggle = open => { menu.classList.toggle("open", open); mb.setAttribute("aria-expanded", open); mb.setAttribute("aria-label", open ? "Đóng danh mục" : "Mở danh mục"); };
+  mb.addEventListener("click", () => toggle(!menu.classList.contains("open")));
+  menu.addEventListener("click", e => { if (e.target.closest("a")) toggle(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && menu.classList.contains("open")) { toggle(false); mb.focus(); } });
+})();
+</script>
+</body>
+</html>

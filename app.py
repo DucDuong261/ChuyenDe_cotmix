@@ -1,11 +1,16 @@
 import os
 import sys
 import argparse
+import base64
 import csv
+import functools
 import io
 import json
 import html
+import re
+import shutil
 import time
+import traceback
 import random
 import hashlib
 import threading
@@ -39,7 +44,11 @@ SEQ_LEN = 128
 SAMPLING_HZ = 50
 
 # Giới hạn tải tệp: tệp quá nặng hoặc đọc quá lâu sẽ bị từ chối
-MAX_FILE_MB = 10
+# PHONEPOSE_STATELESS=1 (dùng trên Vercel): nhiều container cùng phục vụ và không chung bộ nhớ hay ổ đĩa, nên
+# trạng thái nằm ở trình duyệt, không dùng hàng đợi của Gradio, tệp đi thẳng trong từng yêu cầu.
+STATELESS = os.environ.get("PHONEPOSE_STATELESS", "0") == "1"
+# Vercel nhận body tối đa 4,5 MB; tệp gửi dạng base64 nặng thêm 1/3 nên giới hạn 3 MB
+MAX_FILE_MB = 3 if STATELESS else 10
 PARSE_TIMEOUT_S = 10
 # Chặn cứng ở tầng Gradio để không nhận tệp khổng lồ; ngưỡng 10 MB được kiểm tra trong on_upload
 HARD_UPLOAD_LIMIT = "50mb"
@@ -695,8 +704,7 @@ def render_data(cur, channels):
         pipeline_html(stage),
         result_html(None),
         distribution_html(None),
-        ranking_html(None),
-        gr.DownloadButton(value=None, interactive=False),
+        *with_export(ranking_html(None), None),
     )
 
 
@@ -729,6 +737,32 @@ def _reset_parse_pool():
     old.shutdown(wait=False, cancel_futures=True)
 
 
+def too_large(name, size_mb, channels):
+    return upload_failed(
+        name,
+        f"Tệp nặng {size_mb:.1f} MB, vượt giới hạn {MAX_FILE_MB} MB. "
+        f"Chỉ cần {SEQ_LEN} mốc × 9 kênh, hãy cắt bớt tệp trước khi tải lên.",
+        channels,
+    )
+
+
+def on_file(payload, channels):
+    """Bản không trạng thái của on_upload: trình duyệt gửi JSON {name, size, data (base64)} (xem LOAD_FILE_JS)."""
+    try:
+        d = json.loads(payload)
+        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(d["name"]))[-100:].lstrip(".") or "tệp"
+        if float(d["size"]) > MAX_FILE_MB * 1024 * 1024:
+            return too_large(name, float(d["size"]) / (1024 * 1024), channels)
+        data = base64.b64decode(d["data"], validate=True)
+    except (ValueError, KeyError, TypeError):
+        return upload_failed("tệp", "Không nhận được nội dung tệp, hãy thử lại.", channels)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        path = os.path.join(tmp, name)
+        with open(path, "wb") as f:
+            f.write(data)
+        return on_upload(path, channels)
+
+
 def on_upload(file_obj, channels):
     path = file_obj if isinstance(file_obj, str) else getattr(file_obj, "name", "")
     name = os.path.basename(path) or "tệp"
@@ -737,12 +771,7 @@ def on_upload(file_obj, channels):
     except OSError:
         return upload_failed(name, "Không truy cập được tệp vừa tải lên, hãy thử lại.", channels)
     if size_mb > MAX_FILE_MB:
-        return upload_failed(
-            name,
-            f"Tệp nặng {size_mb:.1f} MB, vượt giới hạn {MAX_FILE_MB} MB. "
-            f"Chỉ cần {SEQ_LEN} mốc × 9 kênh, hãy cắt bớt tệp trước khi tải lên.",
-            channels,
-        )
+        return too_large(name, size_mb, channels)
     future = PARSE_POOL.submit(parse_signal_file, path)
     try:
         x, n_steps, notes = future.result(timeout=PARSE_TIMEOUT_S)
@@ -805,8 +834,30 @@ def csv_safe(value):
     return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
 
 
+def export_path(name):
+    """Mỗi lần xuất một thư mục riêng: hai người xuất cùng một giây không ghi đè tệp của nhau."""
+    return os.path.join(tempfile.mkdtemp(dir=EXPORT_DIR), name)
+
+
+def csv_holder(path):
+    with open(path, "rb") as f:
+        data = base64.b64encode(f.read()).decode()
+    return f'<i hidden class="pp-csv" data-name="{esc(os.path.basename(path))}" data-csv="{data}"></i>'
+
+
+def with_export(markup, path):
+    """→ (HTML, nút xuất CSV). Chế độ không trạng thái: nội dung CSV nằm luôn trong HTML và SAVE_CSV_JS lưu từ đó,
+    vì lượt tải về có thể rơi vào container không có tệp."""
+    if not STATELESS:
+        return markup, gr.DownloadButton(value=path, interactive=bool(path))
+    if path:
+        markup += csv_holder(path)
+        shutil.rmtree(os.path.dirname(path), ignore_errors=True)
+    return markup, gr.Button(interactive=bool(path))
+
+
 def export_prediction_csv(pred):
-    path = os.path.join(EXPORT_DIR, f"phonepose_ket_qua_{datetime.now():%Y%m%d_%H%M%S}.csv")
+    path = export_path(f"phonepose_ket_qua_{datetime.now():%Y%m%d_%H%M%S}.csv")
     probs = np.asarray(pred["probs"])
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
@@ -817,7 +868,7 @@ def export_prediction_csv(pred):
 
 
 def export_history_csv(history):
-    path = os.path.join(EXPORT_DIR, f"phonepose_lich_su_{datetime.now():%Y%m%d_%H%M%S}.csv")
+    path = export_path(f"phonepose_lich_su_{datetime.now():%Y%m%d_%H%M%S}.csv")
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["thoi_gian", "nguon_du_lieu", "du_doan", "do_tin_cay_pct", "nhan_that", "khop"])
@@ -880,12 +931,16 @@ PHONE = PhoneApp(
 def on_classify(cur, history, request: gr.Request = None):
     no_change = (gr.update(),) * 7
     if cur is None:
+        if STATELESS:  # gr.Warning cần hàng đợi mới tới được trình duyệt
+            raise gr.Error("Chưa có tín hiệu. Hãy chọn dữ liệu mẫu hoặc tải tệp lên trước.")
         gr.Warning("Chưa có tín hiệu. Hãy chọn dữ liệu mẫu hoặc tải tệp lên trước.")
         return no_change
     if model is None:
         raise gr.Error(f"Không tải được mô hình cotmix_uci_har.pt: {model_error}")
     windows = None
     if cur["source"] == "recording":
+        if STATELESS and not PHONE.may_use(request):  # ở chế độ này mã bản ghi do trình duyệt gửi lên
+            raise gr.Error("Không tìm thấy bản ghi vừa rồi. Hãy ghi lại.")
         # Phân loại từng cửa sổ rồi lấy trung bình; kết quả được lưu cùng bản ghi để tính vào thống kê
         try:
             saved = PHONE.post_classify({}, cur["name"])
@@ -919,18 +974,61 @@ def on_classify(cur, history, request: gr.Request = None):
         pipeline_html(2),
         result_html(pred),
         distribution_html(pred),
-        ranking_html(pred),
-        gr.DownloadButton(value=export_prediction_csv(pred), interactive=True),
+        *with_export(ranking_html(pred), export_prediction_csv(pred)),
         history,
     )
 
 
 def on_history_change(history):
     return (
-        history_html(history),
-        gr.DownloadButton(value=export_history_csv(history) if history else None, interactive=bool(history)),
+        *with_export(history_html(history), export_history_csv(history) if history else None),
         gr.Button(interactive=bool(history)),
     )
+
+
+def freeze(v):
+    """Tín hiệu trong trạng thái → danh sách số, để gửi được cho trình duyệt giữ."""
+    return {**v, "x": np.round(v["x"], 6).tolist()} if isinstance(v, dict) and isinstance(v.get("x"), np.ndarray) else v
+
+
+def thaw(v):
+    if not (isinstance(v, dict) and "x" in v):
+        return v
+    try:
+        x = np.asarray(v["x"], dtype=np.float32)
+    except (ValueError, TypeError):
+        x = np.empty(0)
+    if x.ndim != 2 or x.shape[0] != len(CHANNELS):
+        raise gr.Error("Tín hiệu không hợp lệ. Hãy nạp lại dữ liệu.")
+    return {**v, "x": x}
+
+
+def notice_html(message):
+    return f'<div class="pp-notice" role="alert" data-t="{time.time()}">{esc(message)}</div>' if message else ""
+
+
+def wire(trigger, fn, inputs, outputs, **kwargs):
+    """Gắn hàm sự kiện. Chế độ không trạng thái: đổi trạng thái qua lại dạng JSON và tự hiện lỗi ở ô notice,
+    vì thông báo của Gradio cần hàng đợi mới tới được trình duyệt."""
+    if not STATELESS:
+        return trigger(fn, inputs, outputs, **EVENT, **kwargs)
+
+    @functools.wraps(fn)
+    def run(*args, **kw):
+        try:
+            out = fn(*(thaw(a) for a in args), **kw)
+            out, message = (out if isinstance(out, tuple) else (out,)), ""
+        except gr.Error as exc:
+            out, message = (gr.skip(),) * len(outputs), exc.message
+        except Exception:
+            traceback.print_exc()
+            out, message = (gr.skip(),) * len(outputs), "Có lỗi khi xử lý. Hãy thử lại."
+        return *(freeze(v) for v in out), notice_html(message)
+    return trigger(run, inputs, [*outputs, notice], **EVENT, **kwargs)
+
+
+def session_state(value):
+    return gr.JSON(freeze(value), visible="hidden") if STATELESS else gr.State(value)
 
 
 def show_view(name):
@@ -1310,6 +1408,16 @@ ON_LOAD_JS = """
     document.getElementById('pp-input-card')?.scrollIntoView({ block: 'start' });
   });
 
+  // Chế độ không trạng thái: tự đọc tệp rồi gửi nội dung, không qua kho tệp tạm của máy chủ (xem LOAD_FILE_JS)
+  const picker = Object.assign(document.createElement('input'), { type: 'file', accept: '.csv,.txt,.json,.npy', hidden: true });
+  window.ppPickFile = () => picker.click();
+  picker.addEventListener('change', () => {
+    if (!picker.files[0]) return;
+    window.ppFile = picker.files[0]; picker.value = '';
+    document.getElementById('pp-file-load')?.click();
+  });
+  if (document.getElementById('pp-file-load')) document.body.append(picker);
+
   const probe = (plot, t) => {
     const w = JSON.parse(plot.dataset.wave), last = w.v[0].length - 1;
     t = Math.max(0, Math.min(last, t));
@@ -1342,6 +1450,26 @@ ON_LOAD_JS = """
 
 # Mã bản ghi do trang /phone gửi sang, không phải do người dùng gõ
 LOAD_REC_JS = "(_, channels) => [window.ppRecId || '', channels]"
+LOAD_FILE_JS = """
+async (_, channels) => {
+  const f = window.ppFile, size = f?.size ?? 0;
+  const data = !f || size > %d ? '' : await new Promise(done => {
+    const r = new FileReader();
+    r.onload = () => done(r.result.split(',')[1] || ''); r.onerror = () => done('');
+    r.readAsDataURL(f);
+  });
+  return [f ? JSON.stringify({ name: f.name, size, data }) : '', channels];
+}
+""" % (MAX_FILE_MB * 1024 * 1024)
+SAVE_CSV_JS = """
+() => {
+  const src = document.querySelector('#%s .pp-csv');
+  if (!src) return;
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(src.dataset.csv), c => c.charCodeAt(0))], { type: 'text/csv' }));
+  Object.assign(document.createElement('a'), { href: url, download: src.dataset.name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+"""
 BUSY_CLASSIFY_JS = "() => { document.body.dataset.ppBusy = 'classify'; }"
 BUSY_FILE_JS = "() => { document.body.dataset.ppBusy = 'file'; }"
 
@@ -1377,8 +1505,14 @@ HEAD = """
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 #pp-recorder { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; border: 0; background: #F4F7FC; }
+#pp-notice, #pp-notice * { overflow: visible; }
+#pp-notice { position: fixed; top: 16px; right: 16px; left: auto; width: min(420px, calc(100vw - 32px)); z-index: 900; height: 0; min-height: 0; padding: 0; pointer-events: none; }
+.pp-notice { box-sizing: border-box; width: fit-content; max-width: 100%; margin-left: auto; padding: 14px 18px; background: #FDECEC; color: #0F2747;
+  border: 1px solid #F3B4B4; border-radius: 10px; box-shadow: 0 4px 16px rgba(15,39,71,.12); font: 500 15px/1.5 "Be Vietnam Pro", system-ui, sans-serif;
+  animation: pp-notice 8s forwards; }
+@keyframes pp-notice { 0%, 92% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 html.pp-rec-open, html.pp-rec-open body { overflow: hidden; }
-#pp-rec-load { display: none !important; }
+#pp-rec-load, #pp-file-load { display: none !important; }
 /* Gradio thêm tiền tố ".contain" vào mọi luật @media của CSS, nên luật cho phần tử nằm ngoài vùng đó đặt ở đây. */
 @media (max-width: 640px) {
   /* Thông báo nằm trên thanh điều hướng để không che kết quả */
@@ -1404,15 +1538,22 @@ INITIAL = sample_record(int(np.where(SAMPLES["y"] == 4)[0][1])) if SAMPLES is no
 SAMPLE_CHOICES = ["Ngẫu nhiên"] + [c["vi"] for c in CLASSES]
 CHANNEL_CHOICES = [(c["key"], c["key"]) for c in CHANNELS]
 
+ExportButton = gr.Button if STATELESS else gr.DownloadButton
+template_value = {} if STATELESS else {"value": TEMPLATE_CSV}
+# Hàng đợi của Gradio cần hai yêu cầu (gửi rồi nghe kết quả) tới cùng một container
+EVENT = dict(show_progress="hidden", **({"queue": False} if STATELESS else {}))
+
 with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biến", **({} if GRADIO_6 else UI_KWARGS)) as demo:
-    current_state = gr.State(INITIAL)
-    pred_state = gr.State(None)
-    history_state = gr.State([])
+    current_state = session_state(INITIAL)
+    pred_state = session_state(None)
+    history_state = session_state([])
+    notice = gr.HTML("", elem_id="pp-notice", visible=STATELESS)
 
     # -------------------- Thanh điều hướng --------------------
     with gr.Row(elem_id="pp-topbar", equal_height=True):
         with gr.Column(elem_id="pp-brand-col", scale=1, min_width=160):
-            gr.HTML(brand_html())
+            # Thanh này luôn hiện nên giữ luôn tệp CSV mẫu cho nút tải ở các trang
+            gr.HTML(brand_html() + (csv_holder(TEMPLATE_CSV) if STATELESS and TEMPLATE_CSV else ""))
         nav_analyze = gr.Button("Phân tích tín hiệu", elem_classes=["pp-nav", "active"], scale=0, min_width=0)
         nav_history = gr.Button("Lịch sử phân loại", elem_classes=["pp-nav"], scale=0, min_width=0)
         nav_prepare = gr.Button("Chuẩn bị dữ liệu", elem_classes=["pp-nav"], scale=0, min_width=0)
@@ -1456,19 +1597,22 @@ with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biế
                             gr.HTML(
                                 f'<div class="pp-lab"><span>Hoặc tải tệp CSV, TXT, JSON, NPY, tối đa {MAX_FILE_MB}&nbsp;MB, {SEQ_LEN} mốc ×&nbsp;9 kênh.</span></div>'
                             )
-                            btn_upload = gr.UploadButton(
-                                "Chọn tệp",
-                                file_types=[".csv", ".txt", ".json", ".npy"],
-                                file_count="single",
-                                elem_classes=["pp-btn", "pp-btn-ghost"],
-                                elem_id="pp-upload-btn",
-                            )
-                            btn_template = gr.DownloadButton(
-                                "Tải tệp CSV mẫu", value=TEMPLATE_CSV, elem_classes=["pp-btn", "pp-btn-quiet"]
+                            upload_look = dict(elem_classes=["pp-btn", "pp-btn-ghost"], elem_id="pp-upload-btn")
+                            if STATELESS:
+                                btn_upload = gr.Button("Chọn tệp", **upload_look)
+                            else:
+                                btn_upload = gr.UploadButton(
+                                    "Chọn tệp", file_types=[".csv", ".txt", ".json", ".npy"], file_count="single", **upload_look
+                                )
+                            btn_template = ExportButton(
+                                "Tải tệp CSV mẫu", **template_value, elem_classes=["pp-btn", "pp-btn-quiet"]
                             )
                     gr.HTML('<div class="pp-busy slim" role="status">Đang đọc tệp…</div>', elem_id="pp-busy-file")
                     rec_id = gr.Textbox(visible=False)
                     btn_rec_load = gr.Button("Nạp bản ghi", elem_id="pp-rec-load")
+                    if STATELESS:
+                        file_payload = gr.Textbox(visible=False)
+                        btn_file_load = gr.Button("Nạp tệp", elem_id="pp-file-load")
                     with gr.Row(elem_id="pp-current"):
                         with gr.Column(scale=1, min_width=200):
                             file_card = gr.HTML(file_card_html(INITIAL))
@@ -1493,9 +1637,9 @@ with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biế
                     gr.HTML('<div class="pp-busy" role="status">Đang phân loại tín hiệu…</div>', elem_id="pp-busy-classify")
                     result = gr.HTML(result_html(None), elem_id="pp-result")
                     dist = gr.HTML(distribution_html(None), elem_id="pp-dist")
-                    rank = gr.HTML(ranking_html(None))
-                    btn_export = gr.DownloadButton(
-                        "Xuất kết quả CSV", value=None, interactive=False, elem_classes=["pp-btn", "pp-btn-ghost"]
+                    rank = gr.HTML(ranking_html(None), elem_id="pp-rank")
+                    btn_export = ExportButton(
+                        "Xuất kết quả CSV", interactive=False, elem_classes=["pp-btn", "pp-btn-ghost"]
                     )
 
     # -------------------- Trang Lịch sử phân loại --------------------
@@ -1509,11 +1653,11 @@ with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biế
             btn_hist_clear = gr.Button(
                 "Xóa lịch sử", interactive=False, elem_classes=["pp-btn", "pp-btn-ghost"], scale=0, min_width=120
             )
-            btn_hist_export = gr.DownloadButton(
-                "Xuất lịch sử CSV", value=None, interactive=False, elem_classes=["pp-btn", "pp-btn-primary"], scale=0, min_width=170
+            btn_hist_export = ExportButton(
+                "Xuất lịch sử CSV", interactive=False, elem_classes=["pp-btn", "pp-btn-primary"], scale=0, min_width=170
             )
         with gr.Column(elem_classes=["pp-card"]):
-            hist_html = gr.HTML(history_html([]))
+            hist_html = gr.HTML(history_html([]), elem_id="pp-history")
 
     # -------------------- Trang Chuẩn bị dữ liệu --------------------
     with gr.Column(visible=False, elem_classes=["pp-view"]) as view_prepare:
@@ -1523,8 +1667,8 @@ with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biế
                     '<div class="pp-hero"><h1>Chuẩn bị dữ liệu</h1>'
                     "<p>Cách sắp xếp tệp tín hiệu để mô hình đọc đúng.</p></div>"
                 )
-            gr.DownloadButton(
-                "Tải tệp CSV mẫu", value=TEMPLATE_CSV, elem_classes=["pp-btn", "pp-btn-primary"], scale=0, min_width=170
+            btn_template_2 = ExportButton(
+                "Tải tệp CSV mẫu", **template_value, elem_classes=["pp-btn", "pp-btn-primary"], scale=0, min_width=170
             )
         with gr.Column(elem_classes=["pp-card"]):
             gr.HTML(data_guide_html())
@@ -1542,30 +1686,36 @@ with gr.Blocks(title="PhonePose · Nhận diện hoạt động từ cảm biế
     data_outputs = [current_state, pred_state, file_card, wave_html, metrics, pipeline, result, dist, rank, btn_export]
     classify_outputs = [pred_state, pipeline, result, dist, rank, btn_export, history_state]
 
-    btn_sample.click(on_use_sample, [sample_choice, current_state, channel_pick], data_outputs, show_progress="hidden")
-    btn_upload.upload(None, None, None, js=BUSY_FILE_JS)
-    btn_upload.upload(on_upload, [btn_upload, channel_pick], data_outputs, show_progress="hidden").then(
-        None, None, None, js=AFTER_UPLOAD_JS
-    )
+    wire(btn_sample.click, on_use_sample, [sample_choice, current_state, channel_pick], data_outputs)
+    if STATELESS:
+        btn_upload.click(None, None, None, js="() => window.ppPickFile()")
+        btn_file_load.click(None, None, None, js=BUSY_FILE_JS)
+        loaded = wire(btn_file_load.click, on_file, [file_payload, channel_pick], data_outputs, js=LOAD_FILE_JS)
+        btn_export.click(None, None, None, js=SAVE_CSV_JS % "pp-rank")
+        btn_hist_export.click(None, None, None, js=SAVE_CSV_JS % "pp-history")
+        for b in (btn_template, btn_template_2):
+            b.click(None, None, None, js=SAVE_CSV_JS % "pp-brand-col")
+    else:
+        btn_upload.upload(None, None, None, js=BUSY_FILE_JS)
+        loaded = btn_upload.upload(on_upload, [btn_upload, channel_pick], data_outputs, **EVENT)
+    loaded.then(None, None, None, js=AFTER_UPLOAD_JS)
     btn_record.click(None, None, None, js="() => window.ppOpenRecorder()")
-    btn_rec_load.click(on_recording, [rec_id, channel_pick], data_outputs, js=LOAD_REC_JS, show_progress="hidden")
-    btn_clear.click(on_clear, [channel_pick], data_outputs, show_progress="hidden")
-    channel_pick.change(on_channels, [current_state, channel_pick], wave_html, show_progress="hidden")
+    wire(btn_rec_load.click, on_recording, [rec_id, channel_pick], data_outputs, js=LOAD_REC_JS)
+    wire(btn_clear.click, on_clear, [channel_pick], data_outputs)
+    wire(channel_pick.change, on_channels, [current_state, channel_pick], [wave_html])
     btn_classify.click(None, None, None, js=BUSY_CLASSIFY_JS)
-    btn_classify.click(on_classify, [current_state, history_state], classify_outputs, show_progress="hidden").then(
+    wire(btn_classify.click, on_classify, [current_state, history_state], classify_outputs).then(
         None, None, None, js=AFTER_CLASSIFY_JS
     )
 
-    history_state.change(
-        on_history_change, history_state, [hist_html, btn_hist_export, btn_hist_clear], show_progress="hidden"
-    )
-    btn_hist_clear.click(lambda: [], None, history_state)
+    wire(history_state.change, on_history_change, history_state, [hist_html, btn_hist_export, btn_hist_clear])
+    btn_hist_clear.click(lambda: [], None, history_state, **EVENT)
 
     nav_outputs = [view_analyze, view_history, view_prepare, view_phone, nav_analyze, nav_history, nav_prepare, nav_phone]
-    nav_analyze.click(lambda: show_view("analyze"), None, nav_outputs, show_progress="hidden")
-    nav_history.click(lambda: show_view("history"), None, nav_outputs, show_progress="hidden")
-    nav_prepare.click(lambda: show_view("prepare"), None, nav_outputs, show_progress="hidden")
-    nav_phone.click(lambda: show_view("phone"), None, nav_outputs, show_progress="hidden")
+    nav_analyze.click(lambda: show_view("analyze"), None, nav_outputs, **EVENT)
+    nav_history.click(lambda: show_view("history"), None, nav_outputs, **EVENT)
+    nav_prepare.click(lambda: show_view("prepare"), None, nav_outputs, **EVENT)
+    nav_phone.click(lambda: show_view("phone"), None, nav_outputs, **EVENT)
 
 interface = demo
 
