@@ -3,10 +3,10 @@ __pycache__/
 *.pyc
 data/
 experiments_logs/
-.env
 har_scraper_env/
 *.pdf
 phone_recordings/
 .vercel/
 *.bak
 *.bak_*
+.env*
