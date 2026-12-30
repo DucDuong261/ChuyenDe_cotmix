@@ -6,18 +6,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 RUN useradd -m -u 1000 user
-USER user
-ENV HOME=/home/user \
-    PATH=/home/user/.local/bin:$PATH
+WORKDIR /home/user/app
 
-WORKDIR $HOME/app
-
-# Cài PyTorch CPU trước (layer nặng nhất, cache lại nếu không thay đổi)
-RUN pip install --user torch --extra-index-url https://download.pytorch.org/whl/cpu
+# Cài thư viện vào hệ thống, không dùng --user: khi chạy trên Vercel
+# Python không thấy ~/.local (ModuleNotFoundError: gradio). Ứng dụng vẫn chạy bằng user thường (USER ở dưới).
+# PyTorch CPU cài trước (layer nặng nhất, cache lại nếu không thay đổi)
+RUN pip install torch --extra-index-url https://download.pytorch.org/whl/cpu
 
 # Chỉ cài thư viện cần cho app.py (không kéo transformers/wandb/sklearn của phần huấn luyện)
-COPY --chown=user requirements-app.txt .
-RUN pip install --user -r requirements-app.txt
+COPY requirements-app.txt .
+RUN pip install -r requirements-app.txt
+
+USER user
+ENV HOME=/home/user
 
 # Chỉ copy những gì app.py dùng: mã nguồn, mô hình TorchScript và dữ liệu mẫu
 COPY --chown=user app.py cotmix_uci_har.pt integrity.json ./
