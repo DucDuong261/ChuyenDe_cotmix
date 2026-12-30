@@ -82,7 +82,11 @@ CHANNELS = [
     {"key": "total_acc_z", "desc": "Gia tốc tổng trục Z (có trọng lực)", "unit": "g", "color": "#64748B"},
 ]
 CHANNEL_KEYS = [c["key"] for c in CHANNELS]
-DEFAULT_CHANNELS = CHANNEL_KEYS[:3]
+# Mở sẵn total_acc: ngồi, đứng, nằm chỉ khác nhau ở hướng trọng lực, mà body_acc đã bỏ trọng lực
+DEFAULT_CHANNELS = CHANNEL_KEYS[6:9]
+# Trục đứng của biểu đồ sóng cao ít nhất chừng này (g hoặc rad/s), để nhiễu cỡ 0,01 g lúc ngồi yên không bị
+# kéo cao bằng sóng đi bộ. Chỉ ảnh hưởng hình vẽ, không đổi dữ liệu đưa vào mô hình.
+MIN_WAVE_SPAN = 1.0
 
 # Thứ tự lớp giống configs/data_model_configs.py: walk, upstairs, downstairs, sit, stand, lie
 CLASSES = [
@@ -411,12 +415,8 @@ def _nice_ticks(lo, hi, n=5):
     mag = 10 ** np.floor(np.log10(raw))
     step = min((s * mag for s in (1, 2, 2.5, 5, 10) if s * mag >= raw), default=raw)
     start = np.floor(lo / step) * step
-    ticks = []
-    v = start
-    while v <= hi + step * 0.5:
-        ticks.append(round(v, 6))
-        v += step
-    return ticks
+    count = int(np.ceil((hi - start) / step - 1e-6))  # vạch cuối phải phủ hết đỉnh sóng
+    return [round(float(start + k * step), 6) for k in range(count + 1)]
 
 
 def waveform_html(cur, channels):
@@ -438,8 +438,11 @@ def waveform_html(cur, channels):
     sel = [CHANNEL_KEYS.index(c) for c in channels]
     data = x[sel]
     lo, hi = float(data.min()), float(data.max())
-    pad = (hi - lo) * 0.08 or 0.5
-    ticks = _nice_ticks(lo - pad, hi + pad)
+    y_lo, y_hi = lo, hi
+    if hi - lo < MIN_WAVE_SPAN:
+        mid = round((lo + hi) / 2 * 4) / 4  # tâm chẵn 0,25 để vạch chia tròn số
+        y_lo, y_hi = min(lo, mid - MIN_WAVE_SPAN / 2), max(hi, mid + MIN_WAVE_SPAN / 2)
+    ticks = _nice_ticks(y_lo, y_hi)
     y0, y1 = ticks[0], ticks[-1]
 
     def py(v):

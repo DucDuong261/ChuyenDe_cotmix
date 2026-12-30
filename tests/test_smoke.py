@@ -3,6 +3,7 @@
 Chạy: pytest -q tests/
 """
 import os
+import re
 import sys
 
 import numpy as np
@@ -52,3 +53,30 @@ def test_parse_roundtrip(tmp_path, ext):
     arr, n_steps, _ = app.parse_signal_file(str(path))
     assert n_steps == app.SEQ_LEN
     assert np.allclose(arr, x, atol=1e-4)
+
+
+def _wave_axis(cur, channels):
+    """(giá trị thấp nhất, cao nhất) ghi trên trục đứng của biểu đồ sóng."""
+    labels = re.findall(r'<span style="top:[^"]*">(-?[\d.]+)</span>', app.waveform_html(cur, channels))
+    return float(labels[0]), float(labels[-1])
+
+
+def test_wave_does_not_magnify_sensor_noise():
+    """Ngồi yên chỉ rung cỡ 0,01 g: phải vẽ gần như phẳng, không kéo cao đầy khung như sóng đi bộ."""
+    sit = app.sample_record(int(np.where(app.SAMPLES["index"] == 947)[0][0]))
+    lo, hi = _wave_axis(sit, app.CHANNEL_KEYS[:3])
+    assert hi - lo >= app.MIN_WAVE_SPAN
+    assert np.ptp(np.asarray(sit["x"])[:3]) < 0.05 * (hi - lo)
+
+
+def test_wave_axis_contains_whole_signal():
+    for i in range(len(app.SAMPLES["y"])):
+        cur = app.sample_record(i)
+        for channels in (app.CHANNEL_KEYS, app.DEFAULT_CHANNELS, *[[k] for k in app.CHANNEL_KEYS]):
+            v = np.asarray(cur["x"])[[app.CHANNEL_KEYS.index(k) for k in channels]]
+            lo, hi = _wave_axis(cur, channels)
+            assert lo <= v.min() + 5e-3 and hi >= v.max() - 5e-3      # nhãn trục đã làm tròn
+
+
+def test_wave_opens_with_gravity_channels():
+    assert app.DEFAULT_CHANNELS == ["total_acc_x", "total_acc_y", "total_acc_z"]
